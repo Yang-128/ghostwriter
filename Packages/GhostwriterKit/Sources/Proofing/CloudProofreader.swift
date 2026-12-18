@@ -107,6 +107,7 @@ public struct OpenAIResponsesProofreader: ProofreadingProvider, Sendable {
                     throw ProofreadingProviderError.invalidResponse
                 }
                 if (200..<300).contains(response.statusCode) {
+                    guard data.count <= 1_000_000 else { throw ProofreadingProviderError.invalidResponse }
                     responseData = data
                     break
                 }
