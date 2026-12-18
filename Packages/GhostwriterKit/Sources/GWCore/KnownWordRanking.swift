@@ -9,9 +9,13 @@ public enum KnownWordRanking {
         contextualWeights: [String: Double] = [:],
         minimumSessions: Int
     ) -> [String] {
+        let foldedContext = Dictionary(
+            contextualWeights.map { (Self.fold($0.key), $0.value) },
+            uniquingKeysWith: max
+        )
         candidates.enumerated().sorted { lhs, rhs in
-            let leftContext = contextualWeights[Self.fold(lhs.element)] ?? 0
-            let rightContext = contextualWeights[Self.fold(rhs.element)] ?? 0
+            let leftContext = foldedContext[Self.fold(lhs.element)] ?? 0
+            let rightContext = foldedContext[Self.fold(rhs.element)] ?? 0
             if leftContext != rightContext { return leftContext > rightContext }
 
             let leftCount = sessionCounts[Self.fold(lhs.element)] ?? 0
