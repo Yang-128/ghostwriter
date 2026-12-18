@@ -13,7 +13,7 @@ public enum KnownWordRanking {
             contextualWeights.map { (Self.fold($0.key), $0.value) },
             uniquingKeysWith: max
         )
-        candidates.enumerated().sorted { lhs, rhs in
+        return candidates.enumerated().sorted { lhs, rhs in
             let leftContext = foldedContext[Self.fold(lhs.element)] ?? 0
             let rightContext = foldedContext[Self.fold(rhs.element)] ?? 0
             if leftContext != rightContext { return leftContext > rightContext }
