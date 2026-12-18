@@ -30,6 +30,14 @@ import Testing
         ) == ["KUBERNETES", "kubernets", "Kuberneets"])
     }
 
+    @Test func matchesVocabularyWithoutLatinDiacritics() {
+        #expect(KnownWordRanking.rank(
+            ["cafe", "caff", "caffee"],
+            sessionCounts: ["café": 7],
+            minimumSessions: 3
+        ) == ["cafe", "caff", "caffee"])
+    }
+
     @Test func doesNotPromoteCandidatesWhenTheHistoryIsEmpty() {
         let candidates = ["their", "there", "they're"]
         #expect(KnownWordRanking.rank(candidates, sessionCounts: [:], minimumSessions: 3) == candidates)
