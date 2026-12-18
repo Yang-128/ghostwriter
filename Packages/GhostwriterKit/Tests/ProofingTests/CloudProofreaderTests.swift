@@ -48,7 +48,7 @@ private struct BlockingProofreadingTransport: ProofreadingHTTPTransport {
 
 
     @Test func keychainCredentialCanBeSavedReplacedAndDeleted() throws {
-        let store = KeychainProofreadingCredentialStore(service: "com.mshl.ghostwriter.tests.\\(UUID().uuidString)")
+        let store = KeychainProofreadingCredentialStore(service: "com.mshl.ghostwriter.tests.\(UUID().uuidString)")
         defer { try? store.delete() }
         #expect(try store.key() == nil)
         try store.save("first-secret")
