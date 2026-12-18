@@ -7,6 +7,7 @@ public enum KnownWordRanking {
         _ candidates: [String],
         sessionCounts: [String: Int],
         contextualWeights: [String: Double] = [:],
+        typedWord: String? = nil,
         minimumSessions: Int
     ) -> [String] {
         let foldedContext = Dictionary(
@@ -18,6 +19,12 @@ public enum KnownWordRanking {
             let rightContext = foldedContext[Self.fold(rhs.element)] ?? 0
             if leftContext != rightContext { return leftContext > rightContext }
 
+            if let typedWord {
+                let leftEdit = Self.isSingleInsertionOrOmission(typedWord, lhs.element)
+                let rightEdit = Self.isSingleInsertionOrOmission(typedWord, rhs.element)
+                if leftEdit != rightEdit { return leftEdit }
+            }
+
             let leftCount = sessionCounts[Self.fold(lhs.element)] ?? 0
             let rightCount = sessionCounts[Self.fold(rhs.element)] ?? 0
             let leftWeight = leftCount >= minimumSessions ? leftCount : 0
@@ -25,6 +32,31 @@ public enum KnownWordRanking {
             if leftWeight != rightWeight { return leftWeight > rightWeight }
             return lhs.offset < rhs.offset
         }.map(\.element)
+    }
+
+    /// True only when one word is formed from the other by inserting or omitting one character.
+    /// Same-length substitutions and transpositions deliberately do not receive this priority.
+    public static func isSingleInsertionOrOmission(_ typed: String, _ candidate: String) -> Bool {
+        let left = Array(fold(typed))
+        let right = Array(fold(candidate))
+        guard abs(left.count - right.count) == 1 else { return false }
+        let shorter = left.count < right.count ? left : right
+        let longer = left.count < right.count ? right : left
+        var shortIndex = 0
+        var longIndex = 0
+        var skipped = false
+        while shortIndex < shorter.count, longIndex < longer.count {
+            if shorter[shortIndex] == longer[longIndex] {
+                shortIndex += 1
+                longIndex += 1
+            } else if !skipped {
+                skipped = true
+                longIndex += 1
+            } else {
+                return false
+            }
+        }
+        return true
     }
 
     private static func fold(_ word: String) -> String {
