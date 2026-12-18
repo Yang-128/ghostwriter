@@ -196,8 +196,16 @@ private struct CorrectionPayload: Decodable {
     enum CodingKeys: String, CodingKey { case correctedText = "corrected_text" }
 }
 
+/// Injectable storage contract for the cloud provider credential.
+public protocol ProofreadingCredentialStore: Sendable {
+    func key() throws -> String?
+    func save(_ key: String) throws
+    func delete() throws
+    var hasCredential: Bool { get }
+}
+
 /// Login-Keychain storage for the API credential used by cloud proofreading.
-public struct KeychainProofreadingCredentialStore: Sendable {
+public struct KeychainProofreadingCredentialStore: ProofreadingCredentialStore {
     private let service: String
     private let account: String
 
