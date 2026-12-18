@@ -25,14 +25,14 @@ final class AppServices {
     let updaterController: SPUStandardUpdaterController
     private let updateReminder: UpdateReminder
 
-    init(preferences: Preferences, appState: AppState) {
+    init(preferences: Preferences, appState: AppState, proofreadingProvider: (any ProofreadingProvider)? = nil) {
         let memory = Self.openMemory(appState: appState)
         let downloader = ModelDownloader()
         self.memory = memory
         self.downloader = downloader
         let cloudCredentials = KeychainProofreadingCredentialStore()
         self.cloudCredentials = cloudCredentials
-        cloudProofreader = OpenAIResponsesProofreader(
+        cloudProofreader = proofreadingProvider ?? OpenAIResponsesProofreader(
             model: "gpt-6-luna",
             credential: { try cloudCredentials.key() }
         )
