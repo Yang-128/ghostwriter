@@ -30,7 +30,7 @@ final class AppServices {
         let downloader = ModelDownloader()
         self.memory = memory
         self.downloader = downloader
-        let cloudCredentials = CloudCredentialStore()
+        let cloudCredentials = KeychainProofreadingCredentialStore()
         self.cloudCredentials = cloudCredentials
         cloudProofreader = OpenAICompatibleProofreader(
             model: "gpt-4.1-mini",
