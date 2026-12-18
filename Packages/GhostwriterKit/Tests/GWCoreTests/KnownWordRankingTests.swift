@@ -24,10 +24,10 @@ import Testing
 
     @Test func matchesVocabularyWithoutCaseSensitivity() {
         #expect(KnownWordRanking.rank(
-            ["Kubernetes", "kubernets", "KuberneTes"],
+            ["kubernets", "KUBERNETES", "Kuberneets"],
             sessionCounts: ["kubernetes": 7],
             minimumSessions: 3
-        ) == ["Kubernetes", "kubernets", "KuberneTes"])
+        ) == ["KUBERNETES", "kubernets", "Kuberneets"])
     }
 
     @Test func doesNotPromoteCandidatesWhenTheHistoryIsEmpty() {
