@@ -24,9 +24,9 @@ public protocol ProofreadingHTTPTransport: Sendable {
 
 extension URLSession: ProofreadingHTTPTransport {}
 
-/// OpenAI-compatible Chat Completions adapter. The API key is supplied at request time by the app's
+/// OpenAI Responses API adapter. The API key is supplied at request time by the app's
 /// credential store; this type never persists or logs it.
-public struct OpenAICompatibleProofreader: ProofreadingProvider, Sendable {
+public struct OpenAIResponsesProofreader: ProofreadingProvider, Sendable {
     public typealias Credential = @Sendable () throws -> String?
 
     private let endpoint: URL
