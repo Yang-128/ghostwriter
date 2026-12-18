@@ -1132,12 +1132,16 @@ final class CompletionCoordinator {
 
         let isAcceptTab = key == preferences.acceptWordKey && key.keyCode == HotKey.tabKeyCode
         if isAcceptTab, let lastTabAccept, ContinuousClock.now - lastTabAccept <= .milliseconds(350),
-           let suggestion, suggestion.kind != .typos([]) {
-            self.lastTabAccept = nil
-            acceptAll()
-            return
+           let current = suggestion {
+            if case .typos = current.kind {
+                self.lastTabAccept = nil
+            } else {
+                self.lastTabAccept = nil
+                acceptAll()
+                return
+            }
         }
-        if isAcceptTab, let suggestion, case .typos = suggestion.kind {
+        if isAcceptTab, let current = suggestion, case .typos = current.kind {
             lastTabAccept = nil
         } else {
             lastTabAccept = isAcceptTab ? .now : nil
