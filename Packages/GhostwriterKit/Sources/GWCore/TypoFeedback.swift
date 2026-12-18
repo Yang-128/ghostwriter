@@ -4,7 +4,7 @@ import Foundation
 /// Records contain only the original word, proposed correction, and accepted/rejected counts.
 public struct TypoFeedback: Sendable {
     public static let recordLimit = 512
-    private static let currentRecordVersion = "2"
+    private static let currentRecordVersion = "v2"
     private var records: [String]
 
     public init(records: [String] = []) {
