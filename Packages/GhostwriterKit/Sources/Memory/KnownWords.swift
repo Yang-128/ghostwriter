@@ -35,10 +35,10 @@ extension MemoryStore {
 
         state.withLock { state in
             guard state.writingGeneration == snapshot.generation else { return }
-            for (key, count) in fetched {
-                if state.sessionCounts.count >= 512 {
-                    state.sessionCounts.removeAll(keepingCapacity: true)
-                }
+            if state.sessionCounts.count + fetched.count > 512 {
+                state.sessionCounts.removeAll(keepingCapacity: true)
+            }
+            for (key, count) in fetched.prefix(512) {
                 state.sessionCounts[key] = (snapshot.generation, count)
             }
         }
