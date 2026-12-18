@@ -68,6 +68,22 @@ public enum ClipboardReader {
         poll()
     }
 
+    /// Stops polling and releases workspace observers when clipboard context is disabled.
+    public static func stopMonitoring() {
+        monitor?.cancel()
+        monitor = nil
+        if let activationObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(activationObserver)
+        }
+        activationObserver = nil
+        presence.onChange = nil
+        presence.stop()
+        lastChangeCount = nil
+        lastChangeDate = nil
+        lastChangeFromPasswordManager = false
+        appsSincePoll = []
+    }
+
     private static func poll() {
         monitor?.cancel()
         monitor = Task { @MainActor in
