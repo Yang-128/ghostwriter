@@ -76,6 +76,8 @@ public final class MemoryStore: Sendable {
 
     /// How many erases ran. Writing captured while it was `count` is dropped by an erase after that.
     public var erasureCount: Int { state.withLock { $0.erasures.count } }
+    /// Changes whenever saved writing changes, allowing consumers to invalidate derived vocabulary data.
+    public var profileGeneration: Int { state.withLock { $0.writingGeneration } }
 
     public func wasErased(_ bundleID: String, since count: Int) -> Bool {
         state.withLock { $0.wasErased(bundleID, since: count) }
