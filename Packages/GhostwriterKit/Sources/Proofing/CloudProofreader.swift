@@ -17,6 +17,21 @@ public enum ProofreadingProviderError: Error, Sendable, Equatable {
     case rewriteRejected
 }
 
+extension ProofreadingProviderError: LocalizedError {
+    public var errorDescription: String? {
+        switch self {
+        case .missingCredential: "No cloud proofreading API key is saved in Keychain."
+        case .invalidConfiguration: "The cloud proofreading endpoint or model is not configured correctly."
+        case .inputTooLong: "The passage is empty or exceeds the cloud proofreading limit."
+        case .httpStatus(let status): "The proofreading provider returned HTTP \(status)."
+        case .networkFailure: "The proofreading request failed after one retry."
+        case .invalidResponse: "The proofreading provider returned an invalid response."
+        case .emptyCorrection: "The proofreading provider returned an empty correction."
+        case .rewriteRejected: "The proposed correction changes too much of the original passage."
+        }
+    }
+}
+
 /// Minimal transport boundary so the provider can be tested without live network requests.
 public protocol ProofreadingHTTPTransport: Sendable {
     func data(for request: URLRequest) async throws -> (Data, Int)
@@ -243,4 +258,13 @@ public struct KeychainProofreadingCredentialStore: Sendable {
 public enum ProofreadingCredentialError: Error, Sendable {
     case unreadable
     case keychainFailure
+}
+
+extension ProofreadingCredentialError: LocalizedError {
+    public var errorDescription: String? {
+        switch self {
+        case .unreadable: "The saved cloud proofreading credential could not be read."
+        case .keychainFailure: "macOS Keychain could not save, read, or remove the cloud proofreading credential."
+        }
+    }
 }
