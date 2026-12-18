@@ -32,10 +32,10 @@ import Testing
 
     @Test func matchesVocabularyWithoutLatinDiacritics() {
         #expect(KnownWordRanking.rank(
-            ["caff", "cafe", "caffee"],
-            sessionCounts: ["café": 7],
+            ["caff", "café", "caffee"],
+            sessionCounts: ["cafe": 7],
             minimumSessions: 3
-        ) == ["cafe", "caff", "caffee"])
+        ) == ["café", "caff", "caffee"])
     }
 
     @Test func doesNotPromoteCandidatesWhenTheHistoryIsEmpty() {
