@@ -19,14 +19,16 @@ public enum ProofreadingProviderError: Error, Sendable, Equatable {
 
 /// Minimal transport boundary so the provider can be tested without live network requests.
 public protocol ProofreadingHTTPTransport: Sendable {
-    func data(for request: URLRequest) async throws -> (Data, URLResponse)
+    func data(for request: URLRequest) async throws -> (Data, Int)
 }
 
 private struct URLSessionProofreadingTransport: ProofreadingHTTPTransport {
     let session: URLSession
 
     func data(for request: URLRequest) async throws -> (Data, URLResponse) {
-        try await session.data(for: request)
+        let (data, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw ProofreadingProviderError.invalidResponse }
+        return (data, http.statusCode)
     }
 }
 
@@ -102,20 +104,17 @@ public struct OpenAIResponsesProofreader: ProofreadingProvider, Sendable {
         var responseData: Data?
         for attempt in 0..<2 {
             do {
-                let (data, rawResponse) = try await transport.data(for: request)
-                guard let response = rawResponse as? HTTPURLResponse else {
-                    throw ProofreadingProviderError.invalidResponse
-                }
-                if (200..<300).contains(response.statusCode) {
+                let (data, statusCode) = try await transport.data(for: request)
+                if (200..<300).contains(statusCode) {
                     guard data.count <= 1_000_000 else { throw ProofreadingProviderError.invalidResponse }
                     responseData = data
                     break
                 }
-                if attempt == 0, response.statusCode == 429 || response.statusCode >= 500 {
+                if attempt == 0, statusCode == 429 || statusCode >= 500 {
                     try await Task.sleep(for: .milliseconds(250))
                     continue
                 }
-                throw ProofreadingProviderError.httpStatus(response.statusCode)
+                throw ProofreadingProviderError.httpStatus(statusCode)
             } catch is CancellationError {
                 throw CancellationError()
             } catch let error as ProofreadingProviderError {
