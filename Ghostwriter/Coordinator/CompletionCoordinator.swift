@@ -70,6 +70,7 @@ final class CompletionCoordinator {
     private var pointerMovedLast = false
     private var insertion: Task<Void, Never>?
     private var lastTyping: ContinuousClock.Instant?
+    private var lastTabAccept: ContinuousClock.Instant?
     private var pausedUntil: ContinuousClock.Instant?
     private var typedTail = ""
     private var typedSinceRead = ""
@@ -1128,6 +1129,19 @@ final class CompletionCoordinator {
             return
         }
         if key != .escape { clearPendingUndo() }
+
+        let isAcceptTab = key == preferences.acceptWordKey && key.keyCode == HotKey.tabKeyCode
+        if isAcceptTab, let lastTabAccept, ContinuousClock.now - lastTabAccept <= .milliseconds(350),
+           let suggestion, suggestion.kind != .typos([]) {
+            self.lastTabAccept = nil
+            acceptAll()
+            return
+        }
+        if isAcceptTab, let suggestion, case .typos = suggestion.kind {
+            lastTabAccept = nil
+        } else {
+            lastTabAccept = isAcceptTab ? .now : nil
+        }
         action()
     }
 
