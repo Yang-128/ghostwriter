@@ -10,7 +10,7 @@ Cloud proofreading is optional and disabled by default.
 
 The credential is stored in the macOS login Keychain. It is not stored in UserDefaults, source control, or logs. Remove deletes the Keychain item and disables cloud proofreading.
 
-The current adapter sends requests to `https://api.openai.com/v1/responses` using `gpt-6-luna`. It uses strict JSON-schema output and asks the model to make only conservative spelling, grammar, and punctuation corrections.
+The current adapter sends requests to `https://api.openai.com/v1/responses` using `gpt-6-luna`. It sets the Responses API `store` flag to `false`, uses strict JSON-schema output, and asks the model to make only conservative spelling, grammar, and punctuation corrections.
 
 ## Data sent
 
