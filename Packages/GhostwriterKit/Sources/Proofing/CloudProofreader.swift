@@ -120,6 +120,7 @@ public struct OpenAIResponsesProofreader: ProofreadingProvider, Sendable {
             } catch let error as ProofreadingProviderError {
                 throw error
             } catch {
+                if Task.isCancelled { throw CancellationError() }
                 guard attempt == 0 else { throw ProofreadingProviderError.networkFailure }
                 try await Task.sleep(for: .milliseconds(250))
             }
