@@ -29,6 +29,14 @@ private actor FlakyProofreadingTransport: ProofreadingHTTPTransport {
     }
 }
 
+
+private struct BlockingProofreadingTransport: ProofreadingHTTPTransport {
+    func data(for request: URLRequest) async throws -> (Data, Int) {
+        try await Task.sleep(for: .seconds(30))
+        return (Data(), 200)
+    }
+}
+
 @Suite struct CloudProofreaderTests {
     private func response(_ text: String) throws -> Data {
         let content = try JSONSerialization.data(withJSONObject: ["corrected_text": text])
@@ -56,6 +64,19 @@ private actor FlakyProofreadingTransport: ProofreadingHTTPTransport {
         #expect(try await provider.proofread("A corrected sentnce.", language: "en") == "A corrected sentence.")
     }
 
+
+
+    @Test func propagatesTaskCancellation() async {
+        let provider = OpenAIResponsesProofreader(
+            model: "test-model", credential: { "test-secret" },
+            transport: BlockingProofreadingTransport()
+        )
+        let task = Task { try await provider.proofread("A sentence.", language: "en") }
+        task.cancel()
+        await #expect(throws: CancellationError.self) {
+            try await task.value
+        }
+    }
 
     @Test func rejectsInsecureEndpoints() async {
         let provider = OpenAIResponsesProofreader(
