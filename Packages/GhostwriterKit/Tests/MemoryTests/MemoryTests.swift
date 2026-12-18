@@ -517,4 +517,15 @@ func session(_ key: String, _ text: String, app: String = "com.apple.mail", lang
         #expect(try store.sessionCount(containing: "don't") == 1)
         #expect(try store.sessionCount(containing: "say \"hi") == 0)
     }
+
+    @Test func profileGenerationChangesWhenWritingIsAddedOrErased() throws {
+        let store = try MemoryStore.inMemory()
+        let initial = store.profileGeneration
+        try store.upsertSession(session("a", "Kubernetes deployment is ready for the next release."))
+        let afterInsert = store.profileGeneration
+        #expect(afterInsert > initial)
+
+        try store.eraseWriting(bundleID: nil)
+        #expect(store.profileGeneration > afterInsert)
+    }
 }
