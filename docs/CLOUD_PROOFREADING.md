@@ -16,7 +16,7 @@ The current adapter sends requests to `https://api.openai.com/v1/responses` usin
 
 When enabled, the passage selected for proofreading—or the bounded text around the caret—is sent to OpenAI. Inline typo detection, vocabulary learning, and correction feedback remain local. The app does not send typing telemetry through this provider.
 
-Do not enable this feature for confidential text unless sending that text to the configured provider is acceptable.
+API usage is billed to your OpenAI API account separately from any ChatGPT subscription. Do not enable this feature for confidential text unless sending that text to the configured provider is acceptable.
 
 ## Safeguards
 
