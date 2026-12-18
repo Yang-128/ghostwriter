@@ -81,7 +81,7 @@ final class Preferences {
     }
 
     var emojiEnabled: Bool {
-        get { value(\.emojiEnabled, default: true) }
+        get { value(\.emojiEnabled, default: false) }
         set { setValue(newValue, \.emojiEnabled) }
     }
 
@@ -96,7 +96,7 @@ final class Preferences {
     }
 
     var autoFixTypos: Bool {
-        get { value(\.autoFixTypos, default: false) }
+        get { value(\.autoFixTypos, default: true) }
         set { setValue(newValue, \.autoFixTypos) }
     }
 
@@ -156,7 +156,7 @@ final class Preferences {
     }
 
     var draftEnabled: Bool {
-        get { value(\.draftEnabled, default: true) }
+        get { value(\.draftEnabled, default: false) }
         set { setValue(newValue, \.draftEnabled) }
     }
 
@@ -196,12 +196,12 @@ final class Preferences {
     }
 
     var screenContextEnabled: Bool {
-        get { value(\.screenContextEnabled, default: true) }
+        get { value(\.screenContextEnabled, default: false) }
         set { setValue(newValue, \.screenContextEnabled) }
     }
 
     var recentWindowEnabled: Bool {
-        get { value(\.recentWindowEnabled, default: true) }
+        get { value(\.recentWindowEnabled, default: false) }
         set { setValue(newValue, \.recentWindowEnabled) }
     }
 
@@ -236,17 +236,17 @@ final class Preferences {
     }
 
     var selectionActionsEnabled: Bool {
-        get { value(\.selectionActionsEnabled, default: true) }
+        get { value(\.selectionActionsEnabled, default: false) }
         set { setValue(newValue, \.selectionActionsEnabled) }
     }
 
     var proofreadEnabled: Bool {
-        get { value(\.proofreadEnabled, default: true) }
+        get { value(\.proofreadEnabled, default: false) }
         set { setValue(newValue, \.proofreadEnabled) }
     }
 
     var proofreadsOnTap: Bool {
-        get { value(\.proofreadsOnTap, default: true) }
+        get { value(\.proofreadsOnTap, default: false) }
         set { setValue(newValue, \.proofreadsOnTap) }
     }
 
