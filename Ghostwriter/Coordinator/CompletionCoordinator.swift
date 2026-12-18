@@ -82,7 +82,7 @@ final class CompletionCoordinator {
     private var deleteSettle: Task<Void, Never>?
     private var charactersSinceExamples = 0
     private var acceptWatchdog: Task<Void, Never>?
-    private var followers: (language: String?, value: [String: [String: Double]])?
+    private var followers: (language: String?, generation: Int, value: [String: [String: Double]])?
     private var monitorsStarted = false
     private var permissionTimer: Timer?
     private var shortcutTasks: [Task<Void, Never>] = []
@@ -966,7 +966,8 @@ final class CompletionCoordinator {
     private func bias(for language: String?) async -> TokenBias? {
         let strength = Self.biasStrengths[preferences.personalizationStrength]
         guard strength > 0, let memory = services.memory else { return nil }
-        if let followers, followers.language == language {
+        let generation = memory.profileGeneration
+        if let followers, followers.language == language, followers.generation == generation {
             return followers.value.isEmpty ? nil : TokenBias(followers: followers.value, strength: strength)
         }
         let loaded = await Task.detached {
@@ -977,7 +978,7 @@ final class CompletionCoordinator {
                 return [:]
             }
         }.value
-        followers = (language, loaded)
+        followers = (language, generation, loaded)
         return loaded.isEmpty ? nil : TokenBias(followers: loaded, strength: strength)
     }
 
@@ -1404,14 +1405,15 @@ final class CompletionCoordinator {
             return counts
         }.value
 
+        let generation = memory.profileGeneration
         let followerTable: [String: [String: Double]]
-        if let followers, followers.language == language {
+        if let followers, followers.language == language, followers.generation == generation {
             followerTable = followers.value
         } else {
             followerTable = await Task.detached(priority: .utility) {
                 (try? memory.followers(language: language, limit: 8)) ?? [:]
             }.value
-            followers = (language, followerTable)
+            followers = (language, generation, followerTable)
         }
         let previousWord = SpellCheck.tokens(in: Array(before)).last?.word.lowercased()
         let contextualWeights = previousWord.flatMap { followerTable[$0] } ?? [:]
