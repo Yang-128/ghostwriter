@@ -93,9 +93,12 @@ public struct TypoFeedback: Sendable {
             }
             acceptedCount = storedAccepted
             rejectedCount = storedRejected
-        } else if let index = records.firstIndex(where: { $0.hasPrefix(legacyKey + "|") }) {
+        } else if let index = records.firstIndex(where: { record in
+            guard record.hasPrefix(legacyKey + "|") else { return false }
+            return record.split(separator: "|", omittingEmptySubsequences: false).count == 4
+        }) {
             let fields = records[index].split(separator: "|", omittingEmptySubsequences: false)
-            if fields.count == 4, let storedAccepted = Int(fields[2]), let storedRejected = Int(fields[3]) {
+            if let storedAccepted = Int(fields[2]), let storedRejected = Int(fields[3]) {
                 acceptedCount = storedAccepted
                 rejectedCount = storedRejected
             }
