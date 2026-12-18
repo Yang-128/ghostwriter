@@ -56,6 +56,29 @@ private actor FlakyProofreadingTransport: ProofreadingHTTPTransport {
         #expect(try await provider.proofread("A corrected sentnce.", language: "en") == "A corrected sentence.")
     }
 
+
+    @Test func rejectsInsecureEndpoints() async {
+        let provider = OpenAIResponsesProofreader(
+            endpoint: URL(string: "http://example.com/v1/responses")!,
+            model: "test-model", credential: { "test-secret" },
+            transport: StubProofreadingTransport(body: Data(), status: 200)
+        )
+        await #expect(throws: ProofreadingProviderError.invalidConfiguration) {
+            try await provider.proofread("A sentence.", language: "en")
+        }
+    }
+
+    @Test func rejectsOversizedInputBeforeSendingRequest() async {
+        let provider = OpenAIResponsesProofreader(
+            model: "test-model", credential: { "test-secret" },
+            transport: StubProofreadingTransport(body: Data(), status: 200),
+            maximumInputCharacters: 12
+        )
+        await #expect(throws: ProofreadingProviderError.inputTooLong) {
+            try await provider.proofread("This passage is too long.", language: "en")
+        }
+    }
+
     @Test func rejectsMissingCredentialsBeforeSendingRequest() async {
         let provider = OpenAIResponsesProofreader(
             model: "test-model", credential: { nil },
