@@ -1460,7 +1460,7 @@ final class CompletionCoordinator {
         var ranked = misspelling
         ranked.guesses = KnownWordRanking.rank(
             misspelling.guesses, sessionCounts: sessionCounts, contextualWeights: contextualWeights,
-            minimumSessions: Self.knownWordSessions
+            typedWord: misspelling.word, minimumSessions: Self.knownWordSessions
         )
         return ranked
     }
