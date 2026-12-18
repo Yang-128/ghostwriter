@@ -74,11 +74,18 @@ import Testing
         #expect(feedback.learnedCorrection(for: "Teh") == "The")
     }
 
-    @Test func newRecordsDoNotCollideWithLegacyAcceptanceCounters() {
+    @Test func migratesLegacyAcceptanceCountersWhenAddingFeedback() {
         var feedback = TypoFeedback(records: ["dGVo|dGhl|2|0"])
         feedback.recordAccepted("teh", correction: "the")
-        #expect(feedback.serializedRecords.count == 2)
-        feedback.recordAccepted("teh", correction: "the")
+        #expect(feedback.serializedRecords.count == 1)
         #expect(feedback.learnedCorrection(for: "teh") == "the")
+    }
+
+    @Test func rejectionCanRetractALegacyLearnedCorrection() {
+        var feedback = TypoFeedback(records: ["dGVo|dGhl|2|0"])
+        feedback.recordRejected("teh", correction: "the")
+        #expect(feedback.learnedCorrection(for: "teh") == "the")
+        feedback.recordRejected("teh", correction: "the")
+        #expect(feedback.learnedCorrection(for: "teh") == nil)
     }
 }
