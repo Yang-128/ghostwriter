@@ -524,6 +524,7 @@ final class CompletionCoordinator {
     // MARK: Keys
 
     private func handleKey(_ event: KeyEvent) {
+        pendingDoubleTabField = nil
         let signpost = Self.signposter.beginInterval("Key")
         defer { Self.signposter.endInterval("Key", signpost) }
         proofreadTap.interrupt(keyCode: event.keyCode)
@@ -1139,6 +1140,7 @@ final class CompletionCoordinator {
         if key != .escape { clearPendingUndo() }
 
         let isAcceptTab = key == preferences.acceptWordKey && key.keyCode == HotKey.tabKeyCode
+        if !isAcceptTab { pendingDoubleTabField = nil }
         if isAcceptTab, let lastTabAccept, ContinuousClock.now - lastTabAccept.at <= .milliseconds(350), let field,
            field.id == lastTabAccept.fieldID, let current = suggestion {
             if case .typos = current.kind {
