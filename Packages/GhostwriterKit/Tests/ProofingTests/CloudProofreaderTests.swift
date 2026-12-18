@@ -8,6 +8,7 @@ private struct StubProofreadingTransport: ProofreadingHTTPTransport {
 
     func data(for request: URLRequest) async throws -> (Data, URLResponse) {
         #expect(request.httpMethod == "POST")
+        #expect(request.url?.path == "/v1/responses")
         #expect(request.value(forHTTPHeaderField: "Content-Type") == "application/json")
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer test-secret")
         let response = HTTPURLResponse(
@@ -45,7 +46,7 @@ private actor FlakyProofreadingTransport: ProofreadingHTTPTransport {
 
     @Test func returnsCorrectionAndPreservesSurroundingWhitespace() async throws {
         let transport = StubProofreadingTransport(body: try response("I will be there tomorrow."), status: 200)
-        let provider = OpenAICompatibleProofreader(
+        let provider = OpenAIResponsesProofreader(
             model: "test-model", credential: { "test-secret" }, transport: transport
         )
         let corrected = try await provider.proofread("  I will be there tomorow.  ", language: "en")
@@ -55,14 +56,14 @@ private actor FlakyProofreadingTransport: ProofreadingHTTPTransport {
 
     @Test func retriesOneTransientNetworkFailure() async throws {
         let transport = FlakyProofreadingTransport(body: try response("A corrected sentence."))
-        let provider = OpenAICompatibleProofreader(
+        let provider = OpenAIResponsesProofreader(
             model: "test-model", credential: { "test-secret" }, transport: transport
         )
         #expect(try await provider.proofread("A corrected sentnce.", language: "en") == "A corrected sentence.")
     }
 
     @Test func rejectsMissingCredentialsBeforeSendingRequest() async {
-        let provider = OpenAICompatibleProofreader(
+        let provider = OpenAIResponsesProofreader(
             model: "test-model", credential: { nil },
             transport: StubProofreadingTransport(body: Data(), status: 200)
         )
@@ -73,7 +74,7 @@ private actor FlakyProofreadingTransport: ProofreadingHTTPTransport {
 
     @Test func mapsHTTPFailuresWithoutIncludingResponseBody() async throws {
         let transport = StubProofreadingTransport(body: Data("private response".utf8), status: 429)
-        let provider = OpenAICompatibleProofreader(
+        let provider = OpenAIResponsesProofreader(
             model: "test-model", credential: { "test-secret" }, transport: transport
         )
         await #expect(throws: ProofreadingProviderError.httpStatus(429)) {
@@ -82,7 +83,7 @@ private actor FlakyProofreadingTransport: ProofreadingHTTPTransport {
     }
 
     @Test func rejectsMalformedProviderResponses() async {
-        let provider = OpenAICompatibleProofreader(
+        let provider = OpenAIResponsesProofreader(
             model: "test-model", credential: { "test-secret" },
             transport: StubProofreadingTransport(body: Data("not json".utf8), status: 200)
         )
@@ -92,7 +93,7 @@ private actor FlakyProofreadingTransport: ProofreadingHTTPTransport {
     }
 
     @Test func rejectsEmptyCorrections() async throws {
-        let provider = OpenAICompatibleProofreader(
+        let provider = OpenAIResponsesProofreader(
             model: "test-model", credential: { "test-secret" },
             transport: StubProofreadingTransport(body: try response("  "), status: 200)
         )
@@ -104,7 +105,7 @@ private actor FlakyProofreadingTransport: ProofreadingHTTPTransport {
     @Test func rejectsLargeRewrites() async throws {
         let original = "A short sentence."
         let rewrite = String(repeating: "A completely different response. ", count: 8)
-        let provider = OpenAICompatibleProofreader(
+        let provider = OpenAIResponsesProofreader(
             model: "test-model", credential: { "test-secret" },
             transport: StubProofreadingTransport(body: try response(rewrite), status: 200)
         )
