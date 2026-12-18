@@ -109,7 +109,6 @@ final class CompletionCoordinator {
     }
 
     func start() {
-        Task.detached(priority: .utility) { _ = EmojiIndex.shared }
         recorder.isAllowed = { [weak self] snapshot in self?.mayRecord(snapshot) ?? false }
         tracker.ruleProvider = { [weak self] key in self?.rule(forKey: key) }
         tracker.onEvent = { [weak self] event in self?.handle(event) }
