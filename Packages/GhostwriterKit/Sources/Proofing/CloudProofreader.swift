@@ -1,4 +1,5 @@
 import Foundation
+import Security
 
 /// A provider that returns a conservative correction of a passage without changing its meaning or voice.
 public protocol ProofreadingProvider: Sendable {
@@ -137,4 +138,68 @@ private struct ChatResponse: Decodable {
 private struct CorrectionPayload: Decodable {
     let correctedText: String
     enum CodingKeys: String, CodingKey { case correctedText = "corrected_text" }
+}
+
+/// Login-Keychain storage for the API credential used by cloud proofreading.
+public struct KeychainProofreadingCredentialStore: Sendable {
+    private let service: String
+    private let account: String
+
+    public init(service: String = Bundle.main.bundleIdentifier ?? "com.mshl.ghostwriter", account: String = "proofreading-api-key") {
+        self.service = service + ".cloud-proofreading"
+        self.account = account
+    }
+
+    private var query: [CFString: Any] {
+        [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: account]
+    }
+
+    public func key() throws -> String? {
+        var request = query
+        request[kSecReturnData] = true
+        request[kSecMatchLimit] = kSecMatchLimitOne
+        var result: CFTypeRef?
+        let status = SecItemCopyMatching(request as CFDictionary, &result)
+        switch status {
+        case errSecSuccess:
+            guard let data = result as? Data, let value = String(data: data, encoding: .utf8) else {
+                throw ProofreadingCredentialError.unreadable
+            }
+            return value
+        case errSecItemNotFound:
+            return nil
+        default:
+            throw ProofreadingCredentialError.keychainFailure
+        }
+    }
+
+    public func save(_ key: String) throws {
+        let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty { try delete(); return }
+        let data = Data(trimmed.utf8)
+        let status = SecItemUpdate(query as CFDictionary, [kSecValueData: data] as CFDictionary)
+        if status == errSecItemNotFound {
+            var item = query
+            item[kSecValueData] = data
+            item[kSecAttrLabel] = "Ghostwriter cloud proofreading API key"
+            let addStatus = SecItemAdd(item as CFDictionary, nil)
+            guard addStatus == errSecSuccess else { throw ProofreadingCredentialError.keychainFailure }
+        } else if status != errSecSuccess {
+            throw ProofreadingCredentialError.keychainFailure
+        }
+    }
+
+    public func delete() throws {
+        let status = SecItemDelete(query as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else {
+            throw ProofreadingCredentialError.keychainFailure
+        }
+    }
+
+    public var hasCredential: Bool { (try? key())?.isEmpty == false }
+}
+
+public enum ProofreadingCredentialError: Error, Sendable {
+    case unreadable
+    case keychainFailure
 }
