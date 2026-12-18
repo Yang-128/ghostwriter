@@ -2013,7 +2013,7 @@ final class CompletionCoordinator {
                     throw CancellationError()
                 } catch {
                     guard let localPropose else { throw error }
-                    Self.log.error("Cloud proofreading failed; using the local proofreader: \\(error.localizedDescription, privacy: .public)")
+                    Self.log.error("Cloud proofreading failed; using the local proofreader: \(error.localizedDescription, privacy: .public)")
                     return try await localPropose(text)
                 }
             }
