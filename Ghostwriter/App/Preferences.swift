@@ -119,8 +119,8 @@ final class Preferences {
 
     /// Records only word-pair counts. No surrounding text is retained.
     private var typoFeedbackRecords: [String] {
-        get { value(\\.typoFeedbackRecords, default: [], key: "typoFeedbackRecords") }
-        set { setValue(newValue, \\.typoFeedbackRecords, key: "typoFeedbackRecords") }
+        get { value(\.typoFeedbackRecords, default: [], key: "typoFeedbackRecords") }
+        set { setValue(newValue, \.typoFeedbackRecords, key: "typoFeedbackRecords") }
     }
 
     func recordAcceptedTypo(_ word: String, correction: String) {
