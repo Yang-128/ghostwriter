@@ -68,6 +68,17 @@ import Testing
         #expect(feedback.learnedCorrection(for: "Teh") == "The")
     }
 
+    @Test func caseVariantsDoNotMigrateEachOthersVersionedRecords() {
+        var feedback = TypoFeedback()
+        feedback.recordAccepted("openai", correction: "OpenAI")
+        feedback.recordAccepted("openai", correction: "OpenAI")
+        feedback.recordAccepted("Openai", correction: "OpenAI")
+        feedback.recordAccepted("Openai", correction: "OpenAI")
+
+        #expect(feedback.learnedCorrection(for: "openai") == "OpenAI")
+        #expect(feedback.learnedCorrection(for: "Openai") == "OpenAI")
+    }
+
     @Test func readsLegacyRecordsAndAdaptsTheirInitialCase() {
         let feedback = TypoFeedback(records: ["dGVo|dGhl|2|0"])
         #expect(feedback.learnedCorrection(for: "teh") == "the")
