@@ -133,16 +133,17 @@ final class Preferences {
 
     /// A repeated accepted correction is promoted ahead of the system spell-checker's guesses.
     func learnedTypoCorrection(for word: String) -> String? {
-        guard let record = typoFeedbackRecords.first(where: { $0.hasPrefix(Self.typoFeedbackKey(word, correction: "") ) }) else {
-            return nil
-        }
-        let fields = record.split(separator: "|", omittingEmptySubsequences: false)
-        guard fields.count == 4,
-              let correctionData = Data(base64Encoded: String(fields[1])),
-              let correction = String(data: correctionData, encoding: .utf8),
-              let accepted = Int(fields[2]), let rejected = Int(fields[3]),
-              accepted >= 2, accepted > rejected else { return nil }
-        return correction
+        let prefix = Data(word.lowercased().utf8).base64EncodedString() + "|"
+        return typoFeedbackRecords.compactMap { record -> (correction: String, weight: Int)? in
+            guard record.hasPrefix(prefix) else { return nil }
+            let fields = record.split(separator: "|", omittingEmptySubsequences: false)
+            guard fields.count == 4,
+                  let correctionData = Data(base64Encoded: String(fields[1])),
+                  let correction = String(data: correctionData, encoding: .utf8),
+                  let accepted = Int(fields[2]), let rejected = Int(fields[3]),
+                  accepted >= 2, accepted > rejected else { return nil }
+            return (correction, accepted - rejected)
+        }.max { $0.weight < $1.weight }?.correction
     }
 
     private static func typoFeedbackKey(_ word: String, correction: String) -> String {
