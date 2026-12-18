@@ -75,7 +75,7 @@ struct TyposPane: View {
             } header: {
                 Text("Cloud proofreading")
             } footer: {
-                Text("Optional. When enabled, the text being proofread is sent to OpenAI using the gpt-4.1-mini model. Your API key is stored in macOS Keychain, not UserDefaults. Inline typo detection remains local; the local model scores edits when available.")
+                Text("Optional. When enabled, the text being proofread is sent to OpenAI using the gpt-6-luna model. Your API key is stored in macOS Keychain, not UserDefaults. Inline typo detection remains local; the local model scores edits when available.")
             }
         }
         .onAppear(perform: refreshCredentialStatus)
