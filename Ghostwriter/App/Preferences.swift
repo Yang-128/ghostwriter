@@ -119,50 +119,24 @@ final class Preferences {
 
     /// Records only word-pair counts. No surrounding text is retained.
     private var typoFeedbackRecords: [String] {
-        get { value(\.typoFeedbackRecords, default: [], key: "typoFeedbackRecords") }
-        set { setValue(newValue, \.typoFeedbackRecords, key: "typoFeedbackRecords") }
+        get { value(\\.typoFeedbackRecords, default: [], key: "typoFeedbackRecords") }
+        set { setValue(newValue, \\.typoFeedbackRecords, key: "typoFeedbackRecords") }
     }
 
     func recordAcceptedTypo(_ word: String, correction: String) {
-        updateTypoFeedback(word, correction: correction, accepted: true)
+        var feedback = TypoFeedback(records: typoFeedbackRecords)
+        feedback.recordAccepted(word, correction: correction)
+        typoFeedbackRecords = feedback.serializedRecords
     }
 
     func recordRejectedTypo(_ word: String, correction: String) {
-        updateTypoFeedback(word, correction: correction, accepted: false)
+        var feedback = TypoFeedback(records: typoFeedbackRecords)
+        feedback.recordRejected(word, correction: correction)
+        typoFeedbackRecords = feedback.serializedRecords
     }
 
-    /// A repeated accepted correction is promoted ahead of the system spell-checker's guesses.
     func learnedTypoCorrection(for word: String) -> String? {
-        let prefix = Data(word.lowercased().utf8).base64EncodedString() + "|"
-        return typoFeedbackRecords.compactMap { record -> (correction: String, weight: Int)? in
-            guard record.hasPrefix(prefix) else { return nil }
-            let fields = record.split(separator: "|", omittingEmptySubsequences: false)
-            guard fields.count == 4,
-                  let correctionData = Data(base64Encoded: String(fields[1])),
-                  let correction = String(data: correctionData, encoding: .utf8),
-                  let accepted = Int(fields[2]), let rejected = Int(fields[3]),
-                  accepted >= 2, accepted > rejected else { return nil }
-            return (correction, accepted - rejected)
-        }.max { $0.weight < $1.weight }?.correction
-    }
-
-    private static func typoFeedbackKey(_ word: String, correction: String) -> String {
-        Data(word.lowercased().utf8).base64EncodedString() + "|" + Data(correction.utf8).base64EncodedString()
-    }
-
-    private func updateTypoFeedback(_ word: String, correction: String, accepted: Bool) {
-        let key = Self.typoFeedbackKey(word, correction: correction)
-        var records = typoFeedbackRecords
-        if let index = records.firstIndex(where: { $0.hasPrefix(key + "|") }) {
-            let fields = records[index].split(separator: "|", omittingEmptySubsequences: false)
-            guard fields.count == 4, let acceptedCount = Int(fields[2]), let rejectedCount = Int(fields[3]) else { return }
-            let nextAccepted = acceptedCount + (accepted ? 1 : 0)
-            let nextRejected = rejectedCount + (accepted ? 0 : 1)
-            records[index] = key + "|" + String(nextAccepted) + "|" + String(nextRejected)
-        } else {
-            records.append(key + "|" + (accepted ? "1|0" : "0|1"))
-        }
-        typoFeedbackRecords = Array(records.suffix(512))
+        TypoFeedback(records: typoFeedbackRecords).learnedCorrection(for: word)
     }
 
     /// Most recent first.
