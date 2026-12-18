@@ -1331,7 +1331,11 @@ final class CompletionCoordinator {
     private func checkTyposIfNeeded(for snapshot: FieldSnapshot) -> Bool {
         guard let (candidates, language) = typoCandidates(in: snapshot) else { return false }
         typoCheck?.cancel()
-        typoCheck = Task { [weak self] in await self?.judge(candidates, in: snapshot, language: language) }
+        let signpost = Self.signposter.beginInterval("TypoCheck")
+        typoCheck = Task { [weak self] in
+            defer { Self.signposter.endInterval("TypoCheck", signpost) }
+            await self?.judge(candidates, in: snapshot, language: language)
+        }
         return true
     }
 
