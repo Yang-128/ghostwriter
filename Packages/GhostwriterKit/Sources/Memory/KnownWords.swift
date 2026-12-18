@@ -20,8 +20,6 @@ extension MemoryStore {
             return (state.writingGeneration, cached, missing)
         }
 
-        guard !snapshot.missing.isEmpty else { return snapshot.cached }
-
         let fetched = try writer.read { db -> [String: Int] in
             var counts: [String: Int] = [:]
             for key in snapshot.missing {
