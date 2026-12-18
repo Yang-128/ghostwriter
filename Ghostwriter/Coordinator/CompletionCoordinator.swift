@@ -1360,15 +1360,28 @@ final class CompletionCoordinator {
     }
 
     private func judge(_ found: [Misspelling], in snapshot: FieldSnapshot, language: String?) async {
+        // Resolve all candidate frequencies in one database read instead of one read per misspelling.
+        let guesses = found.flatMap(\\.guesses)
+        let sessionCounts: [String: Int]
+        if let memory = services.memory {
+            sessionCounts = await Task.detached(priority: .utility) {
+                (try? memory.sessionCounts(containing: guesses)) ?? [:]
+            }.value
+        } else {
+            sessionCounts = [:]
+        }
+
         var fixes: [TypoFix] = []
         var automatic = true
         for (index, misspelling) in found.enumerated() {
             guard !Task.isCancelled else { return }
-            if await isKnownWord(misspelling.word) { continue }
+            if sessionCounts[Words.fold(misspelling.word), default: 0] >= Self.knownWordSessions { continue }
             let context = misspelling.scoringContext(
                 in: snapshot.textBefore, next: found.indices.contains(index + 1) ? found[index + 1] : nil, earlierFixes: fixes
             )
-            let ranked = await personalizedTypoCandidates(misspelling, before: context.before, language: language)
+            let ranked = personalizedTypoCandidates(
+                misspelling, before: context.before, language: language, sessionCounts: sessionCounts
+            )
             let judgment = await typoJudge.judge(
                 ranked, score: await typoScorer(for: snapshot, before: context.before, after: context.after)
             )
@@ -1395,15 +1408,11 @@ final class CompletionCoordinator {
     /// Uses established words and phrase associations in the local writing profile to order fallback candidates.
     /// The language model still scores the candidate set against the sentence context.
     private func personalizedTypoCandidates(
-        _ misspelling: Misspelling, before: String, language: String?
-    ) async -> Misspelling {
+        _ misspelling: Misspelling, before: String, language: String?, sessionCounts: [String: Int]
+    ) -> Misspelling {
         guard let memory = services.memory, preferences.personalizationStrength > 0,
               preferences.learnedTypoCorrection(for: misspelling.word) == nil,
               !misspelling.guesses.isEmpty else { return misspelling }
-        let guesses = misspelling.guesses
-        let counts = await Task.detached(priority: .utility) {
-            (try? memory.sessionCounts(containing: guesses)) ?? [:]
-        }.value
 
         let generation = memory.profileGeneration
         // Do not build the full phrase table on the typo path; use it only when already warmed by completion.
@@ -1415,23 +1424,10 @@ final class CompletionCoordinator {
 
         var ranked = misspelling
         ranked.guesses = KnownWordRanking.rank(
-            guesses, sessionCounts: counts, contextualWeights: contextualWeights,
+            misspelling.guesses, sessionCounts: sessionCounts, contextualWeights: contextualWeights,
             minimumSessions: Self.knownWordSessions
         )
         return ranked
-    }
-
-    private func isKnownWord(_ word: String) async -> Bool {
-        guard let memory = services.memory else { return false }
-        let threshold = Self.knownWordSessions
-        return await Task.detached {
-            do {
-                return try memory.sessionCount(containing: word) >= threshold
-            } catch {
-                Self.log.error("Looking up a word in the writing history failed: \(error.localizedDescription, privacy: .public)")
-                return false
-            }
-        }.value
     }
 
     private func typoScorer(
