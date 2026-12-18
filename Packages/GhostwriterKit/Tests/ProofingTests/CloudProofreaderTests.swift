@@ -6,15 +6,12 @@ private struct StubProofreadingTransport: ProofreadingHTTPTransport {
     let body: Data
     let status: Int
 
-    func data(for request: URLRequest) async throws -> (Data, URLResponse) {
+    func data(for request: URLRequest) async throws -> (Data, Int) {
         #expect(request.httpMethod == "POST")
         #expect(request.url?.path == "/v1/responses")
         #expect(request.value(forHTTPHeaderField: "Content-Type") == "application/json")
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer test-secret")
-        let response = HTTPURLResponse(
-            url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil
-        )!
-        return (body, response)
+        return (body, status)
     }
 }
 
@@ -28,10 +25,7 @@ private actor FlakyProofreadingTransport: ProofreadingHTTPTransport {
     func data(for request: URLRequest) async throws -> (Data, URLResponse) {
         attempts += 1
         if attempts == 1 { throw URLError(.timedOut) }
-        let response = HTTPURLResponse(
-            url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil
-        )!
-        return (body, response)
+        return (body, 200)
     }
 }
 
