@@ -83,3 +83,12 @@ Your sessions include suggestions you accepted, so the set favors the model a li
 ## In a pull request
 
 Give the command, the set, the numbers before and after, and your Mac's chip and memory for any latency number.
+
+## In-app typo timing
+
+The app emits two privacy-safe Instruments signposts:
+
+- `TypoCheck`: from a completed-word typo trigger until the result is presented or the check exits.
+- `TypoApply`: the time spent applying an accepted suggestion or automatic fix.
+
+Use the Points of Interest instrument in Instruments to inspect these intervals while typing a synthetic typo corpus. They contain no typed text, candidate strings, prompts or credentials. Report median and p95 separately for check and apply intervals, alongside the `gw-eval --typos` cold/warm model timings.
