@@ -25,7 +25,7 @@ public protocol ProofreadingHTTPTransport: Sendable {
 private struct URLSessionProofreadingTransport: ProofreadingHTTPTransport {
     let session: URLSession
 
-    func data(for request: URLRequest) async throws -> (Data, URLResponse) {
+    func data(for request: URLRequest) async throws -> (Data, Int) {
         let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw ProofreadingProviderError.invalidResponse }
         return (data, http.statusCode)
