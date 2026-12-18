@@ -1361,7 +1361,7 @@ final class CompletionCoordinator {
 
     private func judge(_ found: [Misspelling], in snapshot: FieldSnapshot, language: String?) async {
         // Resolve all candidate frequencies in one database read instead of one read per misspelling.
-        let guesses = found.flatMap(\\.guesses)
+        let guesses = found.flatMap { [$0.word] + $0.guesses }
         let sessionCounts: [String: Int]
         if let memory = services.memory {
             sessionCounts = await Task.detached(priority: .utility) {
