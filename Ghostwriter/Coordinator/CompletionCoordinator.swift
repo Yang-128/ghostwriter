@@ -527,13 +527,13 @@ final class CompletionCoordinator {
     // MARK: Keys
 
     private func handleKey(_ event: KeyEvent) {
-        lastTabAccept = nil
-        pendingDoubleTabField = nil
         let signpost = Self.signposter.beginInterval("Key")
         defer { Self.signposter.endInterval("Key", signpost) }
         proofreadTap.interrupt(keyCode: event.keyCode)
         let pressed = HotKey(keyCode: event.keyCode, modifierFlags: NSEvent.ModifierFlags(rawValue: event.modifiers))
         guard !registeredKeys.contains(pressed), !isProofreadShortcut(pressed) else { return }
+        lastTabAccept = nil
+        pendingDoubleTabField = nil
         pointerMovedLast = false
         hideNotice()
         clearPendingUndo()
