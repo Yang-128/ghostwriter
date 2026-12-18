@@ -503,6 +503,14 @@ func session(_ key: String, _ text: String, app: String = "com.apple.mail", lang
         #expect(try store.sessionCount(containing: "tomorow") == 0)
     }
 
+    @Test func invalidatesCachedCountsWhenWritingChanges() throws {
+        let store = try MemoryStore.inMemory()
+        try store.upsertSession(session("a", "Kubernetes deployment"))
+        #expect(try store.sessionCount(containing: "Kubernetes") == 1)
+        try store.upsertSession(session("b", "Kubernetes is stable"))
+        #expect(try store.sessionCount(containing: "kubernetes") == 2)
+    }
+
     @Test func toleratesQuotesAndApostrophes() throws {
         let store = try MemoryStore.inMemory()
         try store.upsertSession(session("a", "We don't ship on Fridays."))
