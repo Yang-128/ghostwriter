@@ -154,10 +154,11 @@ final class Preferences {
         let key = Self.typoFeedbackKey(word, correction: correction)
         var records = typoFeedbackRecords
         if let index = records.firstIndex(where: { $0.hasPrefix(key + "|") }) {
-            var fields = records[index].split(separator: "|", omittingEmptySubsequences: false).compactMap { Int($0) }
-            guard fields.count == 2 else { return }
-            fields[accepted ? 0 : 1] += 1
-            records[index] = key + "|" + String(fields[0]) + "|" + String(fields[1])
+            let fields = records[index].split(separator: "|", omittingEmptySubsequences: false)
+            guard fields.count == 4, let acceptedCount = Int(fields[2]), let rejectedCount = Int(fields[3]) else { return }
+            let nextAccepted = acceptedCount + (accepted ? 1 : 0)
+            let nextRejected = rejectedCount + (accepted ? 0 : 1)
+            records[index] = key + "|" + String(nextAccepted) + "|" + String(nextRejected)
         } else {
             records.append(key + "|" + (accepted ? "1|0" : "0|1"))
         }
