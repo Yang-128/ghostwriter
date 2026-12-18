@@ -117,6 +117,52 @@ final class Preferences {
         ignoredTypoWords = (ignoredTypoWords + [lowered]).sorted()
     }
 
+    /// Records only word-pair counts. No surrounding text is retained.
+    private var typoFeedbackRecords: [String] {
+        get { value(\.typoFeedbackRecords, default: [], key: "typoFeedbackRecords") }
+        set { setValue(newValue, \.typoFeedbackRecords, key: "typoFeedbackRecords") }
+    }
+
+    func recordAcceptedTypo(_ word: String, correction: String) {
+        updateTypoFeedback(word, correction: correction, accepted: true)
+    }
+
+    func recordRejectedTypo(_ word: String, correction: String) {
+        updateTypoFeedback(word, correction: correction, accepted: false)
+    }
+
+    /// A repeated accepted correction is promoted ahead of the system spell-checker's guesses.
+    func learnedTypoCorrection(for word: String) -> String? {
+        guard let record = typoFeedbackRecords.first(where: { $0.hasPrefix(Self.typoFeedbackKey(word, correction: "") ) }) else {
+            return nil
+        }
+        let fields = record.split(separator: "|", omittingEmptySubsequences: false)
+        guard fields.count == 4,
+              let correctionData = Data(base64Encoded: String(fields[1])),
+              let correction = String(data: correctionData, encoding: .utf8),
+              let accepted = Int(fields[2]), let rejected = Int(fields[3]),
+              accepted >= 2, accepted > rejected else { return nil }
+        return correction
+    }
+
+    private static func typoFeedbackKey(_ word: String, correction: String) -> String {
+        Data(word.lowercased().utf8).base64EncodedString() + "|" + Data(correction.utf8).base64EncodedString()
+    }
+
+    private func updateTypoFeedback(_ word: String, correction: String, accepted: Bool) {
+        let key = Self.typoFeedbackKey(word, correction: correction)
+        var records = typoFeedbackRecords
+        if let index = records.firstIndex(where: { $0.hasPrefix(key + "|") }) {
+            var fields = records[index].split(separator: "|", omittingEmptySubsequences: false).compactMap { Int($0) }
+            guard fields.count == 2 else { return }
+            fields[accepted ? 0 : 1] += 1
+            records[index] = key + "|" + String(fields[0]) + "|" + String(fields[1])
+        } else {
+            records.append(key + "|" + (accepted ? "1|0" : "0|1"))
+        }
+        typoFeedbackRecords = Array(records.suffix(512))
+    }
+
     /// Most recent first.
     var recentEmoji: [String] {
         get { value(\.recentEmoji, default: []) }
