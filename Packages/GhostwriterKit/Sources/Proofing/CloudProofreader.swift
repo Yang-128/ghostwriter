@@ -97,6 +97,7 @@ public struct OpenAIResponsesProofreader: ProofreadingProvider, Sendable {
             model: model,
             instructions: system,
             input: text,
+            store: false,
             text: .init(format: .init(
                 type: "json_schema",
                 name: "proofread_result",
@@ -176,6 +177,7 @@ private struct ResponsesRequest: Encodable {
     let model: String
     let instructions: String
     let input: String
+    let store: Bool
     let text: TextConfiguration
 }
 
