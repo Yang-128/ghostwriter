@@ -381,10 +381,13 @@ final class CompletionCoordinator {
             keyComposition.end()
         }
         field = snapshot
-        if pendingDoubleTabField == snapshot.id, let current = suggestion, current.anchor == snapshot.textBefore {
+        if pendingDoubleTabField == snapshot.id {
             pendingDoubleTabField = nil
-            acceptAll()
-            return
+            if snapshot.selectedText.isEmpty, !appState.isPaused(bundleID: snapshot.app.bundleID),
+               let current = suggestion, current.anchor == snapshot.textBefore {
+                acceptAll()
+                return
+            }
         }
         if (snapshot.composingLength ?? 0) > 0 {
             convertingField = snapshot.id
