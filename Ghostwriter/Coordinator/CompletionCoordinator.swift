@@ -1363,8 +1363,9 @@ final class CompletionCoordinator {
             let context = misspelling.scoringContext(
                 in: snapshot.textBefore, next: found.indices.contains(index + 1) ? found[index + 1] : nil, earlierFixes: fixes
             )
+            let ranked = await personalizedTypoCandidates(misspelling)
             let judgment = await typoJudge.judge(
-                misspelling, score: await typoScorer(for: snapshot, before: context.before, after: context.after)
+                ranked, score: await typoScorer(for: snapshot, before: context.before, after: context.after)
             )
             guard let correction = judgment.verdict.correction else { continue }
             if case .offer = judgment.verdict { automatic = false }
@@ -1384,6 +1385,27 @@ final class CompletionCoordinator {
         }
         let candidates = [fixes.map(\.correction).joined(separator: " ")]
         show(ActiveSuggestion(fieldID: snapshot.id, anchor: snapshot.textBefore, candidates: candidates, kind: .typos(fixes)), in: snapshot)
+    }
+
+    /// Uses repeated words in the local writing profile to order fallback candidates.
+    /// The language model still scores the full candidate set against the sentence context.
+    private func personalizedTypoCandidates(_ misspelling: Misspelling) async -> Misspelling {
+        guard let memory = services.memory,
+              preferences.learnedTypoCorrection(for: misspelling.word) == nil,
+              !misspelling.guesses.isEmpty else { return misspelling }
+        let guesses = misspelling.guesses
+        let counts = await Task.detached(priority: .utility) {
+            var counts: [String: Int] = [:]
+            for guess in guesses {
+                counts[guess.lowercased()] = (try? memory.sessionCount(containing: guess)) ?? 0
+            }
+            return counts
+        }.value
+        var ranked = misspelling
+        ranked.guesses = KnownWordRanking.rank(
+            guesses, sessionCounts: counts, minimumSessions: Self.knownWordSessions
+        )
+        return ranked
     }
 
     private func isKnownWord(_ word: String) async -> Bool {
