@@ -26,7 +26,7 @@ API usage is billed to your OpenAI API account separately from any ChatGPT subsc
 - Input is limited to 12,000 characters and response bodies to 1 MB.
 - Output must match a strict JSON schema and be non-empty.
 - Large rewrites are rejected, and original surrounding whitespace is preserved.
-- Existing local scoring and spelling checks remain in the correction pipeline when the local scoring model is available.
+- Existing local scoring and spelling checks remain in the correction pipeline when the local scoring model is available. If the cloud request fails, Ghostwriter falls back to Apple's local proofreader when available; it avoids running the same suggestion model concurrently with its scoring pass.
 
 ## Tests
 
