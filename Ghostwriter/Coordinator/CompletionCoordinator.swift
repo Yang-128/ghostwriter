@@ -1131,8 +1131,8 @@ final class CompletionCoordinator {
         if key != .escape { clearPendingUndo() }
 
         let isAcceptTab = key == preferences.acceptWordKey && key.keyCode == HotKey.tabKeyCode
-        if isAcceptTab, let lastTabAccept, ContinuousClock.now - lastTabAccept.at <= .milliseconds(350), field?.id == lastTabAccept.fieldID,
-           let current = suggestion, current.anchor == field?.textBefore {
+        if isAcceptTab, let lastTabAccept, ContinuousClock.now - lastTabAccept.at <= .milliseconds(350), let field,
+           field.id == lastTabAccept.fieldID, let current = suggestion, current.anchor == field.textBefore {
             if case .typos = current.kind {
                 self.lastTabAccept = nil
             } else {
