@@ -55,7 +55,7 @@ struct PrivacyPane: View {
         .confirmationDialog("Erase all recorded writing?", isPresented: $isConfirmingErase) {
             Button("Erase", role: .destructive, action: erase)
         } message: {
-            Text("This deletes \(count ?? 0) recorded texts from this Mac. Suggestions stop adapting to your style until you write more. This can\u{2019}t be undone.")
+            Text("This deletes \(count ?? 0) recorded texts and learned typo-correction feedback from this Mac. Suggestions stop adapting to your style until you write more. This can\u{2019}t be undone.")
         }
         .confirmationDialog("Reset all settings?", isPresented: $isConfirmingReset) {
             Button("Reset", role: .destructive, action: preferences.resetAll)
