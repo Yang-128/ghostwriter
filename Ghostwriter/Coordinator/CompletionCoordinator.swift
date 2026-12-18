@@ -1402,15 +1402,10 @@ final class CompletionCoordinator {
         }.value
 
         let generation = memory.profileGeneration
-        let followerTable: [String: [String: Double]]
-        if let followers, followers.language == language, followers.generation == generation {
-            followerTable = followers.value
-        } else {
-            followerTable = await Task.detached(priority: .utility) {
-                (try? memory.followers(language: language, limit: 8)) ?? [:]
-            }.value
-            followers = (language, generation, followerTable)
-        }
+        // Do not build the full phrase table on the typo path; use it only when already warmed by completion.
+        let followerTable = followers.flatMap {
+            $0.language == language && $0.generation == generation ? $0.value : nil
+        } ?? [:]
         let previousWord = SpellCheck.tokens(in: Array(before)).last?.word.lowercased()
         let contextualWeights = previousWord.flatMap { followerTable[$0] } ?? [:]
 
