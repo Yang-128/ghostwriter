@@ -86,6 +86,7 @@ final class CompletionCoordinator {
     private var acceptWatchdog: Task<Void, Never>?
     private var followers: (language: String?, generation: Int, value: [String: [String: Double]])?
     private var monitorsStarted = false
+    private var clipboardMonitoring = false
     private var permissionTimer: Timer?
     private var shortcutTasks: [Task<Void, Never>] = []
     private var proofreading: Task<Void, Never>?
@@ -134,10 +135,7 @@ final class CompletionCoordinator {
         BackgroundSampling.isAllowed = { [weak self] in self?.preferences.ocrEnabled ?? false }
         power.start()
         models.start()
-        // Clipboard monitoring is only needed for optional clipboard context enrichment.
-        if preferences.clipboardContextEnabled {
-            ClipboardReader.startMonitoring()
-        }
+        followClipboardContext()
         if preferences.ocrEnabled, appState.screenRecordingGranted {
             Task { await ScreenContextProvider.prewarmOCR() }
         }
@@ -155,6 +153,8 @@ final class CompletionCoordinator {
     }
 
     func stop() {
+        ClipboardReader.stopMonitoring()
+        clipboardMonitoring = false
         recorder.finish()
         hideAll()
         cancelGeneration()
@@ -183,6 +183,21 @@ final class CompletionCoordinator {
             KeyboardShortcuts.enable(name)
         } else {
             KeyboardShortcuts.disable(name)
+        }
+    }
+
+    private func followClipboardContext() {
+        let enabled = withObservationTracking {
+            preferences.clipboardContextEnabled
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.followClipboardContext() }
+        }
+        guard enabled != clipboardMonitoring else { return }
+        clipboardMonitoring = enabled
+        if enabled {
+            ClipboardReader.startMonitoring()
+        } else {
+            ClipboardReader.stopMonitoring()
         }
     }
 
