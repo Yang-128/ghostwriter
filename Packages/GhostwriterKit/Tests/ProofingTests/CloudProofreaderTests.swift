@@ -39,7 +39,7 @@ private actor FlakyProofreadingTransport: ProofreadingHTTPTransport {
         let content = try JSONSerialization.data(withJSONObject: ["corrected_text": text])
         let contentString = String(data: content, encoding: .utf8)!
         return try JSONSerialization.data(withJSONObject: [
-            "choices": [["message": ["content": contentString]]]
+            "output": [["type": "message", "content": [["type": "output_text", "text": contentString]]]]
         ])
     }
 
