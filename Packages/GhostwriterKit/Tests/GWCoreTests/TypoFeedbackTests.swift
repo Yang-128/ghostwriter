@@ -56,4 +56,21 @@ import Testing
         let feedback = TypoFeedback(records: ["not-a-valid-record", "dGVo|dGhl|two|zero"])
         #expect(feedback.learnedCorrection(for: "teh") == nil)
     }
+
+    @Test func keepsSentenceInitialAndMidSentenceCorrectionsSeparate() {
+        var feedback = TypoFeedback()
+        feedback.recordAccepted("teh", correction: "the")
+        feedback.recordAccepted("teh", correction: "the")
+        feedback.recordAccepted("Teh", correction: "The")
+        feedback.recordAccepted("Teh", correction: "The")
+
+        #expect(feedback.learnedCorrection(for: "teh") == "the")
+        #expect(feedback.learnedCorrection(for: "Teh") == "The")
+    }
+
+    @Test func readsLegacyRecordsAndAdaptsTheirInitialCase() {
+        let feedback = TypoFeedback(records: ["dGVo|dGhl|2|0"])
+        #expect(feedback.learnedCorrection(for: "teh") == "the")
+        #expect(feedback.learnedCorrection(for: "Teh") == "The")
+    }
 }
