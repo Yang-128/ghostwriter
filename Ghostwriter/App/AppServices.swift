@@ -17,7 +17,7 @@ final class AppServices {
     let downloader: ModelDownloader
     let assistant = WritingAssistant()
     let cloudCredentials: KeychainProofreadingCredentialStore
-    let cloudProofreader: OpenAICompatibleProofreader
+    let cloudProofreader: OpenAIResponsesProofreader
     let models: ModelLibrary
     let appRules: AppRuleLibrary
     let snippets: SnippetLibrary
@@ -32,7 +32,7 @@ final class AppServices {
         self.downloader = downloader
         let cloudCredentials = KeychainProofreadingCredentialStore()
         self.cloudCredentials = cloudCredentials
-        cloudProofreader = OpenAICompatibleProofreader(
+        cloudProofreader = OpenAIResponsesProofreader(
             model: "gpt-6-luna",
             credential: { try cloudCredentials.key() }
         )
