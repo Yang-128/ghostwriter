@@ -1398,11 +1398,7 @@ final class CompletionCoordinator {
               !misspelling.guesses.isEmpty else { return misspelling }
         let guesses = misspelling.guesses
         let counts = await Task.detached(priority: .utility) {
-            var counts: [String: Int] = [:]
-            for guess in guesses {
-                counts[guess.lowercased()] = (try? memory.sessionCount(containing: guess)) ?? 0
-            }
-            return counts
+            (try? memory.sessionCounts(containing: guesses)) ?? [:]
         }.value
 
         let generation = memory.profileGeneration
