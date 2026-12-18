@@ -1978,11 +1978,15 @@ final class CompletionCoordinator {
         let proposer = FixProposer(
             language: language, suggestionModelReady: score != nil, appleModelAvailable: appState.foundationModelsUnavailableReason == nil
         )
-        let propose: Corrector.Propose? = switch proposer {
+        let localPropose: Corrector.Propose? = switch proposer {
         case .suggestionModel(let proofreader): exampleProposer(proofreader, sentenceStart: scope.sentenceStart)
         case .apple: appleProposer()
         case .none: nil
         }
+        // Cloud processing is explicitly opt-in. Local scoring and spelling checks remain active as safeguards.
+        let propose: Corrector.Propose? = preferences.cloudProofreadingEnabled
+            ? { text in try await self.services.cloudProofreader.proofread(text, language: language) }
+            : localPropose
         guard propose != nil || score != nil else {
             showNotice(Badge("Download a model first", icon: .alert), in: snapshot)
             return
@@ -2013,7 +2017,7 @@ final class CompletionCoordinator {
         if let error = outcome.proposerError {
             Self.log.info("Proofread without a rewrite to propose edits: \(error.localizedDescription, privacy: .public)")
         }
-        Self.log.info("Proofread \(scope.text.count, privacy: .public) characters\(scope.isSelection ? " (selection)" : "", privacy: .public) with \(proposer.description, privacy: .public): \(outcome.edits.count, privacy: .public) edits; \(outcome.counts.description, privacy: .public)")
+        Self.log.info("Proofread \(scope.text.count, privacy: .public) characters\(scope.isSelection ? " (selection)" : "", privacy: .public) with \(preferences.cloudProofreadingEnabled ? "opt-in cloud proofreader" : proposer.description, privacy: .public): \(outcome.edits.count, privacy: .public) edits; \(outcome.counts.description, privacy: .public)")
         guard !outcome.edits.isEmpty else {
             let failed = score == nil && outcome.proposerError != nil
             showNotice(failed ? Badge("Proofread failed", icon: .alert) : Badge("No errors", icon: .check), in: latest)
