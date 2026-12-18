@@ -16,12 +16,15 @@ public final class MemoryStore: Sendable {
         var lastPurge = Date.distantPast
         var writingGeneration = 0
         var followers: [FollowersKey: [String: [String: Double]]] = [:]
+        /// Bounded cache for repeated known-word checks during typo detection.
+        var sessionCounts: [String: (generation: Int, count: Int)] = [:]
         /// The app of each erase, nil for all apps.
         var erasures: [String?] = []
 
         mutating func writingChanged() {
             writingGeneration += 1
             followers = [:]
+            sessionCounts = [:]
         }
 
         func wasErased(_ bundleID: String, since count: Int) -> Bool {
