@@ -80,6 +80,7 @@ let package = Package(
         .executableTarget(name: "gw-inputprobe", dependencies: ["GWCore", "Input", "Overlay"], swiftSettings: swift6),
         .executableTarget(name: "gw-ctxprobe", dependencies: ["GWCore", "ScreenContext", "Actions"], swiftSettings: swift6),
         .testTarget(name: "InferenceTests", dependencies: ["Inference"], swiftSettings: swift6),
+        .testTarget(name: "GWCoreTests", dependencies: ["GWCore"], swiftSettings: swift6),
         .testTarget(name: "PromptingTests", dependencies: ["Prompting"], swiftSettings: swift6),
         .testTarget(name: "MemoryTests", dependencies: ["Memory"], swiftSettings: swift6),
         .testTarget(name: "InputTests", dependencies: ["Input"], swiftSettings: swift6),
