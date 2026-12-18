@@ -245,6 +245,12 @@ final class Preferences {
         set { setValue(newValue, \.proofreadEnabled) }
     }
 
+    /// Cloud proofreading is opt-in and remains off unless the user enables it.
+    var cloudProofreadingEnabled: Bool {
+        get { value(\.cloudProofreadingEnabled, default: false) }
+        set { setValue(newValue, \.cloudProofreadingEnabled) }
+    }
+
     var proofreadsOnTap: Bool {
         get { value(\.proofreadsOnTap, default: false) }
         set { setValue(newValue, \.proofreadsOnTap) }
