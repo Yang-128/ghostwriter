@@ -34,4 +34,22 @@ import Testing
         let candidates = ["their", "there", "they're"]
         #expect(KnownWordRanking.rank(candidates, sessionCounts: [:], minimumSessions: 3) == candidates)
     }
+
+    @Test func phraseAssociationOutranksGeneralWordFrequency() {
+        let candidates = ["form", "from", "foam"]
+        let counts = ["form": 20, "from": 4, "foam": 5]
+        let context = ["from": 0.8, "foam": 0.2]
+        #expect(KnownWordRanking.rank(
+            candidates, sessionCounts: counts, contextualWeights: context, minimumSessions: 3
+        ) == ["from", "foam", "form"])
+    }
+
+    @Test func preservesOriginalOrderWhenContextAndFrequencyAreEqual() {
+        let candidates = ["their", "there", "they're"]
+        let counts = ["their": 4, "there": 4, "they're": 4]
+        let context = ["their": 0.5, "there": 0.5, "they're": 0.5]
+        #expect(KnownWordRanking.rank(
+            candidates, sessionCounts: counts, contextualWeights: context, minimumSessions: 3
+        ) == candidates)
+    }
 }
