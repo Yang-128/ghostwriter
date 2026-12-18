@@ -2002,11 +2002,24 @@ final class CompletionCoordinator {
         case .apple: appleProposer()
         case .none: nil
         }
-        // Cloud processing is explicitly opt-in. Local scoring and spelling checks remain active as safeguards.
+        // Cloud processing is explicitly opt-in. On provider failure, fall back to the local proposer when available.
         let cloudProofreader = services.cloudProofreader
-        let propose: Corrector.Propose? = preferences.cloudProofreadingEnabled
-            ? { text in try await cloudProofreader.proofread(text, language: language) }
-            : localPropose
+        let propose: Corrector.Propose?
+        if preferences.cloudProofreadingEnabled {
+            propose = { text in
+                do {
+                    return try await cloudProofreader.proofread(text, language: language)
+                } catch is CancellationError {
+                    throw CancellationError()
+                } catch {
+                    guard let localPropose else { throw error }
+                    Self.log.error("Cloud proofreading failed; using the local proofreader: \\(error.localizedDescription, privacy: .public)")
+                    return try await localPropose(text)
+                }
+            }
+        } else {
+            propose = localPropose
+        }
         guard propose != nil || score != nil else {
             showNotice(Badge("Download a model first", icon: .alert), in: snapshot)
             return
