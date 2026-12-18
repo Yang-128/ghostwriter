@@ -10,16 +10,22 @@ public enum KnownWordRanking {
         minimumSessions: Int
     ) -> [String] {
         candidates.enumerated().sorted { lhs, rhs in
-            let leftContext = contextualWeights[lhs.element.lowercased()] ?? 0
-            let rightContext = contextualWeights[rhs.element.lowercased()] ?? 0
+            let leftContext = contextualWeights[Self.fold(lhs.element)] ?? 0
+            let rightContext = contextualWeights[Self.fold(rhs.element)] ?? 0
             if leftContext != rightContext { return leftContext > rightContext }
 
-            let leftCount = sessionCounts[lhs.element.lowercased()] ?? 0
-            let rightCount = sessionCounts[rhs.element.lowercased()] ?? 0
+            let leftCount = sessionCounts[Self.fold(lhs.element)] ?? 0
+            let rightCount = sessionCounts[Self.fold(rhs.element)] ?? 0
             let leftWeight = leftCount >= minimumSessions ? leftCount : 0
             let rightWeight = rightCount >= minimumSessions ? rightCount : 0
             if leftWeight != rightWeight { return leftWeight > rightWeight }
             return lhs.offset < rhs.offset
         }.map(\.element)
+    }
+
+    private static func fold(_ word: String) -> String {
+        let lowered = word.lowercased()
+        guard lowered.utf8.contains(where: { $0 >= 0x80 }) else { return lowered }
+        return lowered.folding(options: .diacriticInsensitive, locale: nil)
     }
 }
