@@ -16,7 +16,7 @@ final class AppServices {
     let engine = CompletionEngine()
     let downloader: ModelDownloader
     let assistant = WritingAssistant()
-    let cloudCredentials: CloudCredentialStore
+    let cloudCredentials: KeychainProofreadingCredentialStore
     let cloudProofreader: OpenAICompatibleProofreader
     let models: ModelLibrary
     let appRules: AppRuleLibrary
