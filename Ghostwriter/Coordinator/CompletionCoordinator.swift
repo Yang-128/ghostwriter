@@ -71,6 +71,7 @@ final class CompletionCoordinator {
     private var insertion: Task<Void, Never>?
     private var lastTyping: ContinuousClock.Instant?
     private var lastTabAccept: (at: ContinuousClock.Instant, fieldID: FieldID)?
+    private var pendingDoubleTabField: FieldID?
     private var pausedUntil: ContinuousClock.Instant?
     private var typedTail = ""
     private var typedSinceRead = ""
@@ -340,6 +341,8 @@ final class CompletionCoordinator {
         hideAll()
         cancelGeneration()
         field = nil
+        lastTabAccept = nil
+        pendingDoubleTabField = nil
         context = nil
         contextTask?.cancel()
         contextTask = nil
@@ -378,6 +381,11 @@ final class CompletionCoordinator {
             keyComposition.end()
         }
         field = snapshot
+        if pendingDoubleTabField == snapshot.id, let current = suggestion, current.anchor == snapshot.textBefore {
+            pendingDoubleTabField = nil
+            acceptAll()
+            return
+        }
         if (snapshot.composingLength ?? 0) > 0 {
             convertingField = snapshot.id
         }
@@ -1132,12 +1140,16 @@ final class CompletionCoordinator {
 
         let isAcceptTab = key == preferences.acceptWordKey && key.keyCode == HotKey.tabKeyCode
         if isAcceptTab, let lastTabAccept, ContinuousClock.now - lastTabAccept.at <= .milliseconds(350), let field,
-           field.id == lastTabAccept.fieldID, let current = suggestion, current.anchor == field.textBefore {
+           field.id == lastTabAccept.fieldID, let current = suggestion {
             if case .typos = current.kind {
                 self.lastTabAccept = nil
             } else {
                 self.lastTabAccept = nil
-                acceptAll()
+                if current.anchor == field.textBefore {
+                    acceptAll()
+                } else {
+                    pendingDoubleTabField = field.id
+                }
                 return
             }
         }
