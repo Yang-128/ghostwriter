@@ -23,6 +23,14 @@ import Testing
         #expect(typo.guesses.first == "tomorrow")
     }
 
+    @Test func detectsSingleLetterOmissionsAndInsertions() throws {
+        let omission = try #require(SpellCheck.lastWord(in: "see you tomorow ", language: "en"))
+        #expect(omission.guesses.first == "tomorrow")
+
+        let insertion = try #require(SpellCheck.lastWord(in: "see you tommorrow ", language: "en"))
+        #expect(insertion.guesses.first == "tomorrow")
+    }
+
     @Test func waitsUntilTheWordIsFinished() {
         #expect(SpellCheck.lastWord(in: "see you tomorow", language: "en") == nil)
     }
