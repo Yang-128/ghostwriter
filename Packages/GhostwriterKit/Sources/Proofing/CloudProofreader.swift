@@ -22,7 +22,13 @@ public protocol ProofreadingHTTPTransport: Sendable {
     func data(for request: URLRequest) async throws -> (Data, URLResponse)
 }
 
-extension URLSession: ProofreadingHTTPTransport {}
+private struct URLSessionProofreadingTransport: ProofreadingHTTPTransport {
+    let session: URLSession
+
+    func data(for request: URLRequest) async throws -> (Data, URLResponse) {
+        try await session.data(for: request)
+    }
+}
 
 /// OpenAI Responses API adapter. The API key is supplied at request time by the app's
 /// credential store; this type never persists or logs it.
@@ -40,14 +46,14 @@ public struct OpenAIResponsesProofreader: ProofreadingProvider, Sendable {
         endpoint: URL = URL(string: "https://api.openai.com/v1/responses")!,
         model: String,
         credential: @escaping Credential,
-        transport: any ProofreadingHTTPTransport = URLSession.shared,
+        transport: (any ProofreadingHTTPTransport)? = nil,
         timeout: TimeInterval = 25,
         maximumInputCharacters: Int = 12_000
     ) {
         self.endpoint = endpoint
         self.model = model
         self.credential = credential
-        self.transport = transport
+        self.transport = transport ?? URLSessionProofreadingTransport(session: .shared)
         self.timeout = timeout
         self.maximumInputCharacters = maximumInputCharacters
     }
