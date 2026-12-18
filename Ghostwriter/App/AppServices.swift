@@ -17,7 +17,7 @@ final class AppServices {
     let downloader: ModelDownloader
     let assistant = WritingAssistant()
     let cloudCredentials: KeychainProofreadingCredentialStore
-    let cloudProofreader: OpenAIResponsesProofreader
+    let cloudProofreader: any ProofreadingProvider
     let models: ModelLibrary
     let appRules: AppRuleLibrary
     let snippets: SnippetLibrary
