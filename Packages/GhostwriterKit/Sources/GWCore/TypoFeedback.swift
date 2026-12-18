@@ -4,6 +4,7 @@ import Foundation
 /// Records contain only the original word, proposed correction, and accepted/rejected counts.
 public struct TypoFeedback: Sendable {
     public static let recordLimit = 512
+    private static let currentRecordVersion = "2"
     private var records: [String]
 
     public init(records: [String] = []) {
@@ -20,21 +21,36 @@ public struct TypoFeedback: Sendable {
         update(word, correction: correction, accepted: false)
     }
 
-    /// Returns a correction only after at least two net-positive acceptances.
-    /// Ties are resolved lexically so the result is stable across launches.
+    /// Matches the original word's case so sentence-initial feedback is not reused mid-sentence.
     public func learnedCorrection(for word: String) -> String? {
-        let prefix = Self.encoded(word.lowercased()) + "|"
-        return records.compactMap { record -> (correction: String, weight: Int)? in
-            guard record.hasPrefix(prefix) else { return nil }
+        let exactPrefix = Self.encoded(word) + "|"
+        let exact = records.compactMap { record -> (correction: String, weight: Int)? in
+            guard record.hasPrefix(exactPrefix) else { return nil }
             let fields = record.split(separator: "|", omittingEmptySubsequences: false)
-            guard fields.count == 4,
-                  let data = Data(base64Encoded: String(fields[1])),
-                  let correction = String(data: data, encoding: .utf8),
-                  let accepted = Int(fields[2]),
-                  let rejected = Int(fields[3]),
+            guard fields.count == 5, fields[2] == Self.currentRecordVersion,
+                  let correction = Self.decode(fields[1]),
+                  let accepted = Int(fields[3]), let rejected = Int(fields[4]),
                   accepted >= 2, accepted > rejected else { return nil }
             return (correction, accepted - rejected)
-        }.max {
+        }
+        if let learned = Self.strongest(exact) { return learned }
+
+        // Read older case-insensitive records written before the versioned, case-aware format.
+        let legacyPrefix = Self.encoded(word.lowercased()) + "|"
+        let legacy = records.compactMap { record -> (correction: String, weight: Int)? in
+            guard record.hasPrefix(legacyPrefix) else { return nil }
+            let fields = record.split(separator: "|", omittingEmptySubsequences: false)
+            guard fields.count == 4,
+                  let correction = Self.decode(fields[1]),
+                  let accepted = Int(fields[2]), let rejected = Int(fields[3]),
+                  accepted >= 2, accepted > rejected else { return nil }
+            return (Self.matchingCase(correction, of: word), accepted - rejected)
+        }
+        return Self.strongest(legacy)
+    }
+
+    private static func strongest(_ candidates: [(correction: String, weight: Int)]) -> String? {
+        candidates.max {
             $0.weight == $1.weight ? $0.correction > $1.correction : $0.weight < $1.weight
         }?.correction
     }
@@ -43,14 +59,29 @@ public struct TypoFeedback: Sendable {
         Data(value.utf8).base64EncodedString()
     }
 
+    private static func decode(_ value: Substring) -> String? {
+        guard let data = Data(base64Encoded: String(value)) else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    private static func matchingCase(_ correction: String, of word: String) -> String {
+        guard let wordFirst = word.first, let correctionFirst = correction.first else { return correction }
+        if wordFirst.isUppercase, correctionFirst.isLowercase {
+            return correctionFirst.uppercased() + correction.dropFirst()
+        }
+        if wordFirst.isLowercase, correctionFirst.isUppercase {
+            return correctionFirst.lowercased() + correction.dropFirst()
+        }
+        return correction
+    }
+
     private mutating func update(_ word: String, correction: String, accepted: Bool) {
         guard !word.isEmpty, !correction.isEmpty else { return }
-        let key = Self.encoded(word.lowercased()) + "|" + Self.encoded(correction)
+        let key = Self.encoded(word) + "|" + Self.encoded(correction) + "|" + Self.currentRecordVersion
         if let index = records.firstIndex(where: { $0.hasPrefix(key + "|") }) {
             let fields = records[index].split(separator: "|", omittingEmptySubsequences: false)
-            guard fields.count == 4,
-                  let acceptedCount = Int(fields[2]),
-                  let rejectedCount = Int(fields[3]) else {
+            guard fields.count == 5, fields[2] == Self.currentRecordVersion,
+                  let acceptedCount = Int(fields[3]), let rejectedCount = Int(fields[4]) else {
                 records.remove(at: index)
                 records.append(key + "|" + (accepted ? "1|0" : "0|1"))
                 records = Array(records.suffix(Self.recordLimit))
