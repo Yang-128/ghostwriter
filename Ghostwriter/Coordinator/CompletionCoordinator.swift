@@ -1683,7 +1683,7 @@ final class CompletionCoordinator {
     }
 
     private func prewarmProofreading(for snapshot: FieldSnapshot) {
-        guard preferences.proofreadEnabled, appState.foundationModelsUnavailableReason == nil,
+        guard preferences.proofreadEnabled, !preferences.cloudProofreadingEnabled, appState.foundationModelsUnavailableReason == nil,
               lastProofreadPrewarm.map({ ContinuousClock.now - $0 > Self.proofreadPrewarmInterval }) ?? true,
               proofreadUsesAppleModel(in: snapshot) else { return }
         lastProofreadPrewarm = .now
@@ -1998,7 +1998,7 @@ final class CompletionCoordinator {
             outcome = try await Corrector().corrections(
                 in: scope.text, language: language, propose: propose, score: score,
                 ignoredWords: Set(preferences.ignoredTypoWords), isKnownWord: { [weak self] word in await self?.isKnownWord(word) ?? false },
-                proposesFirst: proposer.runsOnTheScoringModel, sentenceStart: scope.sentenceStart
+                proposesFirst: !preferences.cloudProofreadingEnabled && proposer.runsOnTheScoringModel, sentenceStart: scope.sentenceStart
             )
         } catch is CancellationError {
             hideNotice()
