@@ -501,6 +501,7 @@ func session(_ key: String, _ text: String, app: String = "com.apple.mail", lang
         try store.upsertSession(session("c", "Nothing related here."))
         #expect(try store.sessionCount(containing: "Kubernetes") == 2)
         #expect(try store.sessionCount(containing: "tomorow") == 0)
+        #expect(try store.sessionCounts(containing: ["Kubernetes", "tomorow"]) == ["kubernetes": 2, "tomorow": 0])
     }
 
     @Test func invalidatesCachedCountsWhenWritingChanges() throws {
