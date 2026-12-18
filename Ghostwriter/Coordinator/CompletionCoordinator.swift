@@ -132,7 +132,10 @@ final class CompletionCoordinator {
         BackgroundSampling.isAllowed = { [weak self] in self?.preferences.ocrEnabled ?? false }
         power.start()
         models.start()
-        ClipboardReader.startMonitoring()
+        // Clipboard monitoring is only needed for optional clipboard context enrichment.
+        if preferences.clipboardContextEnabled {
+            ClipboardReader.startMonitoring()
+        }
         if preferences.ocrEnabled, appState.screenRecordingGranted {
             Task { await ScreenContextProvider.prewarmOCR() }
         }
