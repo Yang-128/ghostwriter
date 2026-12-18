@@ -11,6 +11,7 @@ public enum ProofreadingProviderError: Error, Sendable, Equatable {
     case invalidConfiguration
     case inputTooLong
     case httpStatus(Int)
+    case networkFailure
     case invalidResponse
     case emptyCorrection
     case rewriteRejected
@@ -85,13 +86,32 @@ public struct OpenAICompatibleProofreader: ProofreadingProvider, Sendable {
         request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
         request.httpBody = try JSONEncoder().encode(body)
 
-        let (data, rawResponse) = try await transport.data(for: request)
-        guard let response = rawResponse as? HTTPURLResponse else {
-            throw ProofreadingProviderError.invalidResponse
+        var responseData: Data?
+        for attempt in 0..<2 {
+            do {
+                let (data, rawResponse) = try await transport.data(for: request)
+                guard let response = rawResponse as? HTTPURLResponse else {
+                    throw ProofreadingProviderError.invalidResponse
+                }
+                if (200..<300).contains(response.statusCode) {
+                    responseData = data
+                    break
+                }
+                if attempt == 0, response.statusCode == 429 || response.statusCode >= 500 {
+                    try await Task.sleep(for: .milliseconds(250))
+                    continue
+                }
+                throw ProofreadingProviderError.httpStatus(response.statusCode)
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch let error as ProofreadingProviderError {
+                throw error
+            } catch {
+                guard attempt == 0 else { throw ProofreadingProviderError.networkFailure }
+                try await Task.sleep(for: .milliseconds(250))
+            }
         }
-        guard (200..<300).contains(response.statusCode) else {
-            throw ProofreadingProviderError.httpStatus(response.statusCode)
-        }
+        guard let data = responseData else { throw ProofreadingProviderError.networkFailure }
         guard let envelope = try? JSONDecoder().decode(ChatResponse.self, from: data),
               let content = envelope.choices.first?.message.content,
               let contentData = content.data(using: .utf8),
