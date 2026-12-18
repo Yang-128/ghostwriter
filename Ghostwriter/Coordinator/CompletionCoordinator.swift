@@ -1363,7 +1363,7 @@ final class CompletionCoordinator {
             let context = misspelling.scoringContext(
                 in: snapshot.textBefore, next: found.indices.contains(index + 1) ? found[index + 1] : nil, earlierFixes: fixes
             )
-            let ranked = await personalizedTypoCandidates(misspelling)
+            let ranked = await personalizedTypoCandidates(misspelling, before: context.before, language: language)
             let judgment = await typoJudge.judge(
                 ranked, score: await typoScorer(for: snapshot, before: context.before, after: context.after)
             )
@@ -1387,10 +1387,12 @@ final class CompletionCoordinator {
         show(ActiveSuggestion(fieldID: snapshot.id, anchor: snapshot.textBefore, candidates: candidates, kind: .typos(fixes)), in: snapshot)
     }
 
-    /// Uses repeated words in the local writing profile to order fallback candidates.
-    /// The language model still scores the full candidate set against the sentence context.
-    private func personalizedTypoCandidates(_ misspelling: Misspelling) async -> Misspelling {
-        guard let memory = services.memory,
+    /// Uses established words and phrase associations in the local writing profile to order fallback candidates.
+    /// The language model still scores the candidate set against the sentence context.
+    private func personalizedTypoCandidates(
+        _ misspelling: Misspelling, before: String, language: String?
+    ) async -> Misspelling {
+        guard let memory = services.memory, preferences.personalizationStrength > 0,
               preferences.learnedTypoCorrection(for: misspelling.word) == nil,
               !misspelling.guesses.isEmpty else { return misspelling }
         let guesses = misspelling.guesses
@@ -1401,9 +1403,23 @@ final class CompletionCoordinator {
             }
             return counts
         }.value
+
+        let followerTable: [String: [String: Double]]
+        if let followers, followers.language == language {
+            followerTable = followers.value
+        } else {
+            followerTable = await Task.detached(priority: .utility) {
+                (try? memory.followers(language: language, limit: 8)) ?? [:]
+            }.value
+            followers = (language, followerTable)
+        }
+        let previousWord = SpellCheck.tokens(in: Array(before)).last?.word.lowercased()
+        let contextualWeights = previousWord.flatMap { followerTable[$0] } ?? [:]
+
         var ranked = misspelling
         ranked.guesses = KnownWordRanking.rank(
-            guesses, sessionCounts: counts, minimumSessions: Self.knownWordSessions
+            guesses, sessionCounts: counts, contextualWeights: contextualWeights,
+            minimumSessions: Self.knownWordSessions
         )
         return ranked
     }
