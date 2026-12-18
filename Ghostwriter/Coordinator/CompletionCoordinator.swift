@@ -1973,6 +1973,10 @@ final class CompletionCoordinator {
             if !byTap { NSSound.beep() }
             return
         }
+        if preferences.cloudProofreadingEnabled, !services.cloudCredentials.hasCredential {
+            showNotice(Badge("Cloud API key unavailable", icon: .alert), in: snapshot)
+            return
+        }
         let language = LanguageDetector.language(ofTextBefore: scope.text)
         let score = await correctionScorer()
         let proposer = FixProposer(
