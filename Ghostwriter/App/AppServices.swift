@@ -4,6 +4,7 @@ import GWCore
 import Inference
 import Memory
 import Observation
+import Proofing
 import Sparkle
 import os
 
@@ -15,6 +16,8 @@ final class AppServices {
     let engine = CompletionEngine()
     let downloader: ModelDownloader
     let assistant = WritingAssistant()
+    let cloudCredentials: CloudCredentialStore
+    let cloudProofreader: OpenAICompatibleProofreader
     let models: ModelLibrary
     let appRules: AppRuleLibrary
     let snippets: SnippetLibrary
@@ -27,6 +30,12 @@ final class AppServices {
         let downloader = ModelDownloader()
         self.memory = memory
         self.downloader = downloader
+        let cloudCredentials = CloudCredentialStore()
+        self.cloudCredentials = cloudCredentials
+        cloudProofreader = OpenAICompatibleProofreader(
+            model: "gpt-4.1-mini",
+            credential: { try cloudCredentials.key() }
+        )
         models = ModelLibrary(preferences: preferences, appState: appState, downloader: downloader)
         appRules = AppRuleLibrary(store: memory, preferences: preferences)
         snippets = SnippetLibrary(store: memory)
