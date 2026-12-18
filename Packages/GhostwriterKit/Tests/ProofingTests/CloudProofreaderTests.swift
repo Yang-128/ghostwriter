@@ -22,7 +22,7 @@ private actor FlakyProofreadingTransport: ProofreadingHTTPTransport {
 
     init(body: Data) { self.body = body }
 
-    func data(for request: URLRequest) async throws -> (Data, URLResponse) {
+    func data(for request: URLRequest) async throws -> (Data, Int) {
         attempts += 1
         if attempts == 1 { throw URLError(.timedOut) }
         return (body, 200)
