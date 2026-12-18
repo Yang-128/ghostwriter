@@ -61,6 +61,33 @@ import Testing
         ) == candidates)
     }
 
+    @Test func prioritizesSingleCharacterInsertionsAndOmissions() {
+        #expect(KnownWordRanking.rank(
+            ["tommorrow", "tomorrow", "tomorow"],
+            sessionCounts: [:],
+            typedWord: "tomorow",
+            minimumSessions: 3
+        ) == ["tomorrow", "tommorrow", "tomorow"])
+        #expect(KnownWordRanking.isSingleInsertionOrOmission("tomorow", "tomorrow"))
+        #expect(KnownWordRanking.isSingleInsertionOrOmission("tommorrow", "tomorrow"))
+    }
+
+    @Test func doesNotTreatSubstitutionsOrTranspositionsAsInsertionOrOmission() {
+        #expect(!KnownWordRanking.isSingleInsertionOrOmission("teh", "the"))
+        #expect(!KnownWordRanking.isSingleInsertionOrOmission("form", "from"))
+        #expect(!KnownWordRanking.isSingleInsertionOrOmission("recieve", "receive"))
+    }
+
+    @Test func phraseContextStillOutranksSingleCharacterEditPriority() {
+        #expect(KnownWordRanking.rank(
+            ["tomorow", "tomorrow"],
+            sessionCounts: [:],
+            contextualWeights: ["tomorow": 0.8],
+            typedWord: "tomorow",
+            minimumSessions: 3
+        ) == ["tomorow", "tomorrow"])
+    }
+
     @Test func normalizesDiacriticsInPhraseAssociations() {
         #expect(KnownWordRanking.rank(
             ["caff", "cafe"],
