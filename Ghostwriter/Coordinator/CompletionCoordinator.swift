@@ -1984,8 +1984,9 @@ final class CompletionCoordinator {
         case .none: nil
         }
         // Cloud processing is explicitly opt-in. Local scoring and spelling checks remain active as safeguards.
+        let cloudProofreader = services.cloudProofreader
         let propose: Corrector.Propose? = preferences.cloudProofreadingEnabled
-            ? { text in try await self.services.cloudProofreader.proofread(text, language: language) }
+            ? { text in try await cloudProofreader.proofread(text, language: language) }
             : localPropose
         guard propose != nil || score != nil else {
             showNotice(Badge("Download a model first", icon: .alert), in: snapshot)
