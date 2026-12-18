@@ -37,7 +37,7 @@ public struct OpenAICompatibleProofreader: ProofreadingProvider, Sendable {
     private let maximumInputCharacters: Int
 
     public init(
-        endpoint: URL = URL(string: "https://api.openai.com/v1/chat/completions")!,
+        endpoint: URL = URL(string: "https://api.openai.com/v1/responses")!,
         model: String,
         credential: @escaping Credential,
         transport: any ProofreadingHTTPTransport = URLSession.shared,
@@ -70,14 +70,21 @@ public struct OpenAICompatibleProofreader: ProofreadingProvider, Sendable {
         add content, explain edits, or rewrite correct prose. Return only a JSON object with one string field
         named corrected_text. If the text is already correct, return it unchanged.\(languageInstruction)
         """
-        let body = ChatRequest(
+        let body = ResponsesRequest(
             model: model,
-            messages: [
-                .init(role: "system", content: system),
-                .init(role: "user", content: text)
-            ],
-            responseFormat: .init(type: "json_object"),
-            temperature: 0
+            instructions: system,
+            input: text,
+            text: .init(format: .init(
+                type: "json_schema",
+                name: "proofread_result",
+                strict: true,
+                schema: .init(
+                    type: "object",
+                    properties: ["corrected_text": .init(type: "string")],
+                    required: ["corrected_text"],
+                    additionalProperties: false
+                )
+            ))
         )
 
         var request = URLRequest(url: endpoint, timeoutInterval: timeout)
@@ -112,8 +119,8 @@ public struct OpenAICompatibleProofreader: ProofreadingProvider, Sendable {
             }
         }
         guard let data = responseData else { throw ProofreadingProviderError.networkFailure }
-        guard let envelope = try? JSONDecoder().decode(ChatResponse.self, from: data),
-              let content = envelope.choices.first?.message.content,
+        guard let envelope = try? JSONDecoder().decode(ResponsesResponse.self, from: data),
+              let content = envelope.output.first(where: { $0.type == "message" })?.content.first(where: { $0.type == "output_text" })?.text,
               let contentData = content.data(using: .utf8),
               let payload = try? JSONDecoder().decode(CorrectionPayload.self, from: contentData)
         else {
@@ -128,31 +135,38 @@ public struct OpenAICompatibleProofreader: ProofreadingProvider, Sendable {
     }
 }
 
-private struct ChatRequest: Encodable {
-    struct Message: Encodable {
-        let role: String
-        let content: String
-    }
-    struct ResponseFormat: Encodable {
+private struct ResponsesRequest: Encodable {
+    struct Schema: Encodable {
+        struct Property: Encodable { let type: String }
         let type: String
+        let properties: [String: Property]
+        let required: [String]
+        let additionalProperties: Bool
     }
-    let model: String
-    let messages: [Message]
-    let responseFormat: ResponseFormat
-    let temperature: Double
+    struct StructuredFormat: Encodable {
+        let type: String
+        let name: String
+        let strict: Bool
+        let schema: Schema
+    }
+    struct TextConfiguration: Encodable { let format: StructuredFormat }
 
-    enum CodingKeys: String, CodingKey {
-        case model, messages, temperature
-        case responseFormat = "response_format"
-    }
+    let model: String
+    let instructions: String
+    let input: String
+    let text: TextConfiguration
 }
 
-private struct ChatResponse: Decodable {
-    struct Choice: Decodable {
-        struct Message: Decodable { let content: String? }
-        let message: Message
+private struct ResponsesResponse: Decodable {
+    struct OutputItem: Decodable {
+        struct Content: Decodable {
+            let type: String
+            let text: String?
+        }
+        let type: String
+        let content: [Content]
     }
-    let choices: [Choice]
+    let output: [OutputItem]
 }
 
 private struct CorrectionPayload: Decodable {
