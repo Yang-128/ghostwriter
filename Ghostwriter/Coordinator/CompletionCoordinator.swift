@@ -1375,7 +1375,7 @@ final class CompletionCoordinator {
         var automatic = true
         for (index, misspelling) in found.enumerated() {
             guard !Task.isCancelled else { return }
-            if sessionCounts[Words.fold(misspelling.word), default: 0] >= Self.knownWordSessions { continue }
+            if sessionCounts[misspelling.word.lowercased().folding(options: .diacriticInsensitive, locale: nil), default: 0] >= Self.knownWordSessions { continue }
             let context = misspelling.scoringContext(
                 in: snapshot.textBefore, next: found.indices.contains(index + 1) ? found[index + 1] : nil, earlierFixes: fixes
             )
