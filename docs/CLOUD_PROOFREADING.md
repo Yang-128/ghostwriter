@@ -23,7 +23,7 @@ Do not enable this feature for confidential text unless sending that text to the
 - HTTPS endpoint validation.
 - 25-second request timeout and a single bounded retry for transient network errors, HTTP 429, and 5xx responses.
 - Cancellation propagates when proofreading is cancelled.
-- Input is limited to 12,000 characters.
+- Input is limited to 12,000 characters and response bodies to 1 MB.
 - Output must match a strict JSON schema and be non-empty.
 - Large rewrites are rejected, and original surrounding whitespace is preserved.
 - Existing local scoring and spelling checks remain in the correction pipeline when the local scoring model is available.
