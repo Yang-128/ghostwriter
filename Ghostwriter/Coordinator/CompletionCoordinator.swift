@@ -188,7 +188,7 @@ final class CompletionCoordinator {
 
     private func followClipboardContext() {
         let enabled = withObservationTracking {
-            preferences.clipboardContextEnabled
+            preferences.clipboardContextEnabled && isOnEverywhere
         } onChange: { [weak self] in
             Task { @MainActor in self?.followClipboardContext() }
         }
