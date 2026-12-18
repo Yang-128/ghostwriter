@@ -17,6 +17,23 @@ private struct StubProofreadingTransport: ProofreadingHTTPTransport {
     }
 }
 
+
+private actor FlakyProofreadingTransport: ProofreadingHTTPTransport {
+    let body: Data
+    private var attempts = 0
+
+    init(body: Data) { self.body = body }
+
+    func data(for request: URLRequest) async throws -> (Data, URLResponse) {
+        attempts += 1
+        if attempts == 1 { throw URLError(.timedOut) }
+        let response = HTTPURLResponse(
+            url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil
+        )!
+        return (body, response)
+    }
+}
+
 @Suite struct CloudProofreaderTests {
     private func response(_ text: String) throws -> Data {
         let content = try JSONSerialization.data(withJSONObject: ["corrected_text": text])
@@ -33,6 +50,15 @@ private struct StubProofreadingTransport: ProofreadingHTTPTransport {
         )
         let corrected = try await provider.proofread("  I will be there tomorow.  ", language: "en")
         #expect(corrected == "  I will be there tomorrow.  ")
+    }
+
+
+    @Test func retriesOneTransientNetworkFailure() async throws {
+        let transport = FlakyProofreadingTransport(body: try response("A corrected sentence."))
+        let provider = OpenAICompatibleProofreader(
+            model: "test-model", credential: { "test-secret" }, transport: transport
+        )
+        #expect(try await provider.proofread("A corrected sentnce.", language: "en") == "A corrected sentence.")
     }
 
     @Test func rejectsMissingCredentialsBeforeSendingRequest() async {
