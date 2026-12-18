@@ -17,7 +17,7 @@ public enum ProofreadingProviderError: Error, Sendable, Equatable {
 
 /// Minimal transport boundary so the provider can be tested without live network requests.
 public protocol ProofreadingHTTPTransport: Sendable {
-    func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse)
+    func data(for request: URLRequest) async throws -> (Data, URLResponse)
 }
 
 extension URLSession: ProofreadingHTTPTransport {}
@@ -84,7 +84,10 @@ public struct OpenAICompatibleProofreader: ProofreadingProvider, Sendable {
         request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
         request.httpBody = try JSONEncoder().encode(body)
 
-        let (data, response) = try await transport.data(for: request)
+        let (data, rawResponse) = try await transport.data(for: request)
+        guard let response = rawResponse as? HTTPURLResponse else {
+            throw ProofreadingProviderError.invalidResponse
+        }
         guard (200..<300).contains(response.statusCode) else {
             throw ProofreadingProviderError.httpStatus(response.statusCode)
         }
