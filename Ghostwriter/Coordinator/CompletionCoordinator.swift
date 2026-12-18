@@ -1456,7 +1456,7 @@ final class CompletionCoordinator {
         guard let edit = edit(applying: fixes, in: snapshot) else { return }
         fixes.forEach { preferences.recordAcceptedTypo($0.word, correction: $0.correction) }
         recordAcceptance(of: fixes.map(\.correction).joined(separator: " "), kind: .typo, bundleID: snapshot.app.bundleID)
-        armUndo(.typed(edit, ignoring: []), in: snapshot)
+        armUndo(.typed(edit, ignoring: fixes.map(\.word)), in: snapshot)
         markChanged(TypoFix.correctedWords(fixes, in: snapshot.textBefore), filled: false, endingWith: edit.corrected, in: snapshot)
         continueAfter(edit, in: snapshot)
     }
@@ -1582,6 +1582,12 @@ final class CompletionCoordinator {
             apply(edit.reverted, in: snapshot)
             // Not typing: the read of the restored words does not offer the same fixes again.
             lastTyping = nil
+            if ignoring.count == 1 {
+                let correctedWords = edit.corrected.split(whereSeparator: { !$0.isLetter && !$0.isNumber && $0 != "'" })
+                if correctedWords.count == 1 {
+                    preferences.recordRejectedTypo(ignoring[0], correction: String(correctedWords[0]))
+                }
+            }
             ignoring.forEach { preferences.ignoreTypo($0) }
         case .proofread(let correction):
             guard proofreading == nil else { return }
