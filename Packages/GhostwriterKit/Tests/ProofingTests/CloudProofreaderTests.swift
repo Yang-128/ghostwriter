@@ -11,6 +11,8 @@ private struct StubProofreadingTransport: ProofreadingHTTPTransport {
         #expect(request.url?.path == "/v1/responses")
         #expect(request.value(forHTTPHeaderField: "Content-Type") == "application/json")
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer test-secret")
+        let requestBody = try JSONSerialization.jsonObject(with: request.httpBody!) as? [String: Any]
+        #expect(requestBody?["store"] as? Bool == false)
         return (body, status)
     }
 }
