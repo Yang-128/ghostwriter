@@ -1487,6 +1487,8 @@ final class CompletionCoordinator {
 
     private func acceptTypos() {
         guard let current = suggestion, case .typos(let fixes) = current.kind, let snapshot = field else { return }
+        let signpost = Self.signposter.beginInterval("TypoApply")
+        defer { Self.signposter.endInterval("TypoApply", signpost) }
         hideSuggestion()
         guard let edit = edit(applying: fixes, in: snapshot) else { return }
         fixes.forEach { preferences.recordAcceptedTypo($0.word, correction: $0.correction) }
@@ -1526,6 +1528,8 @@ final class CompletionCoordinator {
     }
 
     private func autoFix(_ fix: TypoFix, in snapshot: FieldSnapshot) {
+        let signpost = Self.signposter.beginInterval("TypoApply")
+        defer { Self.signposter.endInterval("TypoApply", signpost) }
         guard let edit = edit(applying: [fix], in: snapshot) else { return }
         preferences.recordAcceptedTypo(fix.word, correction: fix.correction)
         recordAcceptance(of: fix.correction, kind: .typo, bundleID: snapshot.app.bundleID)
