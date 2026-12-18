@@ -56,8 +56,8 @@ public struct TypoFeedback: Sendable {
                 records = Array(records.suffix(Self.recordLimit))
                 return
             }
-            let nextAccepted = accepted ? acceptedCount.addingReportingOverflow(1).partialValue : acceptedCount
-            let nextRejected = accepted ? rejectedCount : rejectedCount.addingReportingOverflow(1).partialValue
+            let nextAccepted = accepted && acceptedCount < Int.max ? acceptedCount + 1 : acceptedCount
+            let nextRejected = !accepted && rejectedCount < Int.max ? rejectedCount + 1 : rejectedCount
             records[index] = key + "|" + String(nextAccepted) + "|" + String(nextRejected)
         } else {
             records.append(key + "|" + (accepted ? "1|0" : "0|1"))
