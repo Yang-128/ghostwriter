@@ -46,6 +46,20 @@ private struct BlockingProofreadingTransport: ProofreadingHTTPTransport {
         ])
     }
 
+
+    @Test func keychainCredentialCanBeSavedReplacedAndDeleted() throws {
+        let store = KeychainProofreadingCredentialStore(service: "com.mshl.ghostwriter.tests.\\(UUID().uuidString)")
+        defer { try? store.delete() }
+        #expect(try store.key() == nil)
+        try store.save("first-secret")
+        #expect(store.hasCredential)
+        #expect(try store.key() == "first-secret")
+        try store.save("replacement-secret")
+        #expect(try store.key() == "replacement-secret")
+        try store.delete()
+        #expect(try store.key() == nil)
+    }
+
     @Test func returnsCorrectionAndPreservesSurroundingWhitespace() async throws {
         let transport = StubProofreadingTransport(body: try response("I will be there tomorrow."), status: 200)
         let provider = OpenAIResponsesProofreader(
