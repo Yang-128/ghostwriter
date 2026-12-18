@@ -32,7 +32,7 @@ import Testing
 
     @Test func matchesVocabularyWithoutLatinDiacritics() {
         #expect(KnownWordRanking.rank(
-            ["cafe", "caff", "caffee"],
+            ["caff", "cafe", "caffee"],
             sessionCounts: ["café": 7],
             minimumSessions: 3
         ) == ["cafe", "caff", "caffee"])
