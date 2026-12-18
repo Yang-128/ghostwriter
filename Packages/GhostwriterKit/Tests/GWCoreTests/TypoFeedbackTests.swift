@@ -73,4 +73,12 @@ import Testing
         #expect(feedback.learnedCorrection(for: "teh") == "the")
         #expect(feedback.learnedCorrection(for: "Teh") == "The")
     }
+
+    @Test func newRecordsDoNotCollideWithLegacyAcceptanceCounters() {
+        var feedback = TypoFeedback(records: ["dGVo|dGhl|2|0"])
+        feedback.recordAccepted("teh", correction: "the")
+        #expect(feedback.serializedRecords.count == 2)
+        feedback.recordAccepted("teh", correction: "the")
+        #expect(feedback.learnedCorrection(for: "teh") == "the")
+    }
 }
