@@ -6,7 +6,7 @@ private struct StubProofreadingTransport: ProofreadingHTTPTransport {
     let body: Data
     let status: Int
 
-    func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+    func data(for request: URLRequest) async throws -> (Data, URLResponse) {
         #expect(request.httpMethod == "POST")
         #expect(request.value(forHTTPHeaderField: "Content-Type") == "application/json")
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer test-secret")
