@@ -60,4 +60,13 @@ import Testing
             candidates, sessionCounts: counts, contextualWeights: context, minimumSessions: 3
         ) == candidates)
     }
+
+    @Test func normalizesDiacriticsInPhraseAssociations() {
+        #expect(KnownWordRanking.rank(
+            ["caff", "cafe"],
+            sessionCounts: [:],
+            contextualWeights: ["café": 0.8],
+            minimumSessions: 3
+        ) == ["cafe", "caff"])
+    }
 }
