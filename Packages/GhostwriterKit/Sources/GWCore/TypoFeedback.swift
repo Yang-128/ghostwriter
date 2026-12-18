@@ -78,20 +78,40 @@ public struct TypoFeedback: Sendable {
     private mutating func update(_ word: String, correction: String, accepted: Bool) {
         guard !word.isEmpty, !correction.isEmpty else { return }
         let key = Self.encoded(word) + "|" + Self.encoded(correction) + "|" + Self.currentRecordVersion
+        let legacyKey = Self.encoded(word.lowercased()) + "|" + Self.encoded(correction)
+
+        var acceptedCount = 0
+        var rejectedCount = 0
         if let index = records.firstIndex(where: { $0.hasPrefix(key + "|") }) {
             let fields = records[index].split(separator: "|", omittingEmptySubsequences: false)
             guard fields.count == 5, fields[2] == Self.currentRecordVersion,
-                  let acceptedCount = Int(fields[3]), let rejectedCount = Int(fields[4]) else {
+                  let storedAccepted = Int(fields[3]), let storedRejected = Int(fields[4]) else {
                 records.remove(at: index)
                 records.append(key + "|" + (accepted ? "1|0" : "0|1"))
                 records = Array(records.suffix(Self.recordLimit))
                 return
             }
-            let nextAccepted = accepted && acceptedCount < Int.max ? acceptedCount + 1 : acceptedCount
-            let nextRejected = !accepted && rejectedCount < Int.max ? rejectedCount + 1 : rejectedCount
-            records[index] = key + "|" + String(nextAccepted) + "|" + String(nextRejected)
+            acceptedCount = storedAccepted
+            rejectedCount = storedRejected
+        } else if let index = records.firstIndex(where: { $0.hasPrefix(legacyKey + "|") }) {
+            let fields = records[index].split(separator: "|", omittingEmptySubsequences: false)
+            if fields.count == 4, let storedAccepted = Int(fields[2]), let storedRejected = Int(fields[3]) {
+                acceptedCount = storedAccepted
+                rejectedCount = storedRejected
+            }
+            records.remove(at: index)
+        }
+
+        if accepted, acceptedCount < Int.max {
+            acceptedCount += 1
+        } else if !accepted, rejectedCount < Int.max {
+            rejectedCount += 1
+        }
+        let updated = key + "|" + String(acceptedCount) + "|" + String(rejectedCount)
+        if let index = records.firstIndex(where: { $0.hasPrefix(key + "|") }) {
+            records[index] = updated
         } else {
-            records.append(key + "|" + (accepted ? "1|0" : "0|1"))
+            records.append(updated)
         }
         records = Array(records.suffix(Self.recordLimit))
     }
