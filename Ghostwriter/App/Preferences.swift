@@ -124,12 +124,14 @@ final class Preferences {
     }
 
     func recordAcceptedTypo(_ word: String, correction: String) {
+        guard recordWriting else { return }
         var feedback = TypoFeedback(records: typoFeedbackRecords)
         feedback.recordAccepted(word, correction: correction)
         typoFeedbackRecords = feedback.serializedRecords
     }
 
     func recordRejectedTypo(_ word: String, correction: String) {
+        guard recordWriting else { return }
         var feedback = TypoFeedback(records: typoFeedbackRecords)
         feedback.recordRejected(word, correction: correction)
         typoFeedbackRecords = feedback.serializedRecords
@@ -137,6 +139,10 @@ final class Preferences {
 
     func learnedTypoCorrection(for word: String) -> String? {
         TypoFeedback(records: typoFeedbackRecords).learnedCorrection(for: word)
+    }
+
+    func clearTypoFeedback() {
+        typoFeedbackRecords = []
     }
 
     /// Most recent first.
