@@ -4,6 +4,10 @@ import SwiftUI
 
 struct TyposPane: View {
     @Environment(Preferences.self) private var preferences
+    @Environment(AppServices.self) private var services
+    @State private var apiKey = ""
+    @State private var hasAPIKey = false
+    @State private var credentialError: String?
 
     var body: some View {
         @Bindable var preferences = preferences
@@ -45,6 +49,62 @@ struct TyposPane: View {
             } header: {
                 Text("Proofread")
             }
+
+            Section {
+                SettingRow(TyposSetting.cloudProofread, isOn: $preferences.cloudProofreadingEnabled)
+                    .disabled(!hasAPIKey)
+                HStack {
+                    SecureField("Provider API key", text: $apiKey)
+                        .textContentType(.password)
+                        .textFieldStyle(.roundedBorder)
+                    Button("Save") { saveAPIKey() }
+                        .disabled(apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    if hasAPIKey {
+                        Button("Remove", role: .destructive) { removeAPIKey() }
+                    }
+                }
+                if let credentialError {
+                    Text(credentialError)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                } else {
+                    Text(hasAPIKey ? "An API key is stored in macOS Keychain." : "No API key is stored.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            } header: {
+                Text("Cloud proofreading")
+            } footer: {
+                Text("Optional. When enabled, the text being proofread is sent to OpenAI using the gpt-4.1-mini model. Your API key is stored in macOS Keychain, not UserDefaults. Inline typo detection and local scoring remain on this Mac.")
+            }
+        }
+        .onAppear(perform: refreshCredentialStatus)
+    }
+
+    private func refreshCredentialStatus() {
+        hasAPIKey = services.cloudCredentials.hasCredential
+    }
+
+    private func saveAPIKey() {
+        do {
+            try services.cloudCredentials.save(apiKey)
+            apiKey = ""
+            credentialError = nil
+            refreshCredentialStatus()
+        } catch {
+            credentialError = error.localizedDescription
+        }
+    }
+
+    private func removeAPIKey() {
+        do {
+            try services.cloudCredentials.delete()
+            preferences.cloudProofreadingEnabled = false
+            apiKey = ""
+            credentialError = nil
+            refreshCredentialStatus()
+        } catch {
+            credentialError = error.localizedDescription
         }
     }
 }
@@ -80,7 +140,7 @@ private struct IgnoredWordsButton: View {
 
 enum TyposSetting: SettingKey {
     case typoFixes, autoFix, sentenceCheck, holdBack, ignoredWords
-    case proofread, proofreadOnTap, proofreadTapKey, proofreadShortcut
+    case proofread, proofreadOnTap, proofreadTapKey, proofreadShortcut, cloudProofread
 
     var text: SettingText {
         switch self {
@@ -93,6 +153,7 @@ enum TyposSetting: SettingKey {
         case .proofreadOnTap: SettingText("Proofread when you tap a key on its own", keywords: ["modifier", "command", "tap"])
         case .proofreadTapKey: SettingText("Key to tap", keywords: ["modifier", "command", "option", "fn"])
         case .proofreadShortcut: SettingText("Proofread shortcut", keywords: ["hotkey"])
+        case .cloudProofread: SettingText("Use cloud proofreading", subtitle: "Send the selected passage or text around the cursor to OpenAI for conservative correction. Off by default.", keywords: ["api", "openai", "remote", "privacy"])
         }
     }
 }
