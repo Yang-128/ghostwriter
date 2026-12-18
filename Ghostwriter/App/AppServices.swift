@@ -33,7 +33,7 @@ final class AppServices {
         let cloudCredentials = KeychainProofreadingCredentialStore()
         self.cloudCredentials = cloudCredentials
         cloudProofreader = OpenAICompatibleProofreader(
-            model: "gpt-4.1-mini",
+            model: "gpt-6-luna",
             credential: { try cloudCredentials.key() }
         )
         models = ModelLibrary(preferences: preferences, appState: appState, downloader: downloader)
