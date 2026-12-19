@@ -92,3 +92,9 @@ The app emits two privacy-safe Instruments signposts:
 - `TypoApply`: the time spent applying an accepted suggestion or automatic fix.
 
 Use the Points of Interest instrument in Instruments to inspect these intervals while typing a synthetic typo corpus. They contain no typed text, candidate strings, prompts or credentials. Report median and p95 separately for check and apply intervals, alongside the `gw-eval --typos` cold/warm model timings.
+
+## Typo benchmark by operation
+
+The typo report includes separate rows for each error operation for the spell-checker baseline and default judge. JSON reports also include `byOperation` tallies for every threshold configuration. Use these to compare insertion and omission errors separately rather than relying on aggregate recall. Clean rows are grouped under their kind when no operation is present.
+
+Run the existing `gw-eval --typos` benchmark with the same corpus and model before and after a change. Record offer precision, recall, false flags, automatic-fix precision and coverage, and cold/warm p50 and p95 latency. A synthetic corpus is preferable for sharing results; do not commit private writing or API credentials.
