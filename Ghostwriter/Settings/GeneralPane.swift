@@ -9,10 +9,39 @@ struct GeneralPane: View {
     @Environment(AppState.self) private var appState
     @Environment(\.replayOnboarding) private var replayOnboarding
     @State private var isConfirmingHideIcon = false
+    @State private var isConfirmingCoreProfile = false
 
     var body: some View {
         @Bindable var preferences = preferences
         SettingsPaneView(pane: .general) {
+            Section {
+                Button("Apply lightweight core profile") {
+                    isConfirmingCoreProfile = true
+                }
+                Text("Turn off optional context, drafting, selection actions, emoji, and cloud proofreading. Your writing history and core typing settings are preserved.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } header: {
+                Text("Typing profile")
+            }
+            .confirmationDialog("Apply the lightweight core profile?", isPresented: $isConfirmingCoreProfile) {
+                Button("Apply core profile") {
+                    preferences.emojiEnabled = false
+                    preferences.draftEnabled = false
+                    preferences.selectionActionsEnabled = false
+                    preferences.showsSelectionActionsOnSelect = false
+                    preferences.screenContextEnabled = false
+                    preferences.recentWindowEnabled = false
+                    preferences.ocrEnabled = false
+                    preferences.clipboardContextEnabled = false
+                    preferences.cloudProofreadingEnabled = false
+                    preferences.proofreadEnabled = false
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Optional features can be enabled again individually in Settings. No learned writing data or API credentials are deleted.")
+            }
+
             Section {
                 SettingRow(GeneralSetting.openAtLogin, isOn: $preferences.launchAtLogin)
                 if preferences.launchAtLoginNeedsApproval {
