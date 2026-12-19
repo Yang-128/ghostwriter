@@ -413,13 +413,17 @@ final class CompletionCoordinator {
             keyComposition.end()
         }
         field = snapshot
-        if pendingDoubleTabField == snapshot.id {
-            pendingDoubleTabField = nil
-            if snapshot.selectedText.isEmpty, !appState.isPaused(bundleID: snapshot.app.bundleID),
-               let current = suggestion, current.anchor == snapshot.textBefore {
+        if let pending = pendingDoubleTabField {
+            if pending != snapshot.id || !snapshot.selectedText.isEmpty || appState.isPaused(bundleID: snapshot.app.bundleID) {
+                pendingDoubleTabField = nil
+            } else if let current = suggestion, current.anchor == snapshot.textBefore {
+                pendingDoubleTabField = nil
                 acceptAll()
                 return
             }
+            // A field can report the pre-insertion text before the accepted word lands.
+            // Keep the second Tab pending until the matching echo arrives; the insertion
+            // watchdog hides the suggestion if the edit never appears.
         }
         if (snapshot.composingLength ?? 0) > 0 {
             convertingField = snapshot.id
