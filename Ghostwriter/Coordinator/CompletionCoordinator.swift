@@ -70,7 +70,7 @@ final class CompletionCoordinator {
     private var pointerMovedLast = false
     private var insertion: Task<Void, Never>?
     private var lastTyping: ContinuousClock.Instant?
-    private var lastTabAccept: (at: ContinuousClock.Instant, fieldID: FieldID)?
+    private var doubleTabGate = DoubleTabGate<FieldID>()
     private var pendingDoubleTabField: (id: FieldID, anchor: String, at: ContinuousClock.Instant)?
     private var pausedUntil: ContinuousClock.Instant?
     private var typedTail = ""
@@ -373,7 +373,7 @@ final class CompletionCoordinator {
         hideAll()
         cancelGeneration()
         field = nil
-        lastTabAccept = nil
+        doubleTabGate.reset()
         pendingDoubleTabField = nil
         context = nil
         contextTask?.cancel()
@@ -575,7 +575,7 @@ final class CompletionCoordinator {
         proofreadTap.interrupt(keyCode: event.keyCode)
         let pressed = HotKey(keyCode: event.keyCode, modifierFlags: NSEvent.ModifierFlags(rawValue: event.modifiers))
         guard !registeredKeys.contains(pressed), !isProofreadShortcut(pressed) else { return }
-        lastTabAccept = nil
+        doubleTabGate.reset()
         pendingDoubleTabField = nil
         pointerMovedLast = false
         hideNotice()
@@ -1105,7 +1105,7 @@ final class CompletionCoordinator {
 
     private func hideSuggestion() {
         pendingDoubleTabField = nil
-        lastTabAccept = nil
+        doubleTabGate.reset()
         acceptWatchdog?.cancel()
         acceptWatchdog = nil
         if case .typos = suggestion?.kind {
@@ -1190,15 +1190,13 @@ final class CompletionCoordinator {
 
         let isAcceptTab = key == preferences.acceptWordKey && key.keyCode == HotKey.tabKeyCode
         if !isAcceptTab {
-            lastTabAccept = nil
+            doubleTabGate.reset()
             pendingDoubleTabField = nil
         }
-        if isAcceptTab, let lastTabAccept, ContinuousClock.now - lastTabAccept.at <= .milliseconds(350), let field,
-           field.id == lastTabAccept.fieldID, let current = suggestion {
+        if isAcceptTab, let field, let current = suggestion {
             if case .typos = current.kind {
-                self.lastTabAccept = nil
-            } else {
-                self.lastTabAccept = nil
+                doubleTabGate.reset()
+            } else if doubleTabGate.press(in: field.id) {
                 if current.anchor == field.textBefore {
                     acceptAll()
                 } else {
@@ -1206,11 +1204,8 @@ final class CompletionCoordinator {
                 }
                 return
             }
-        }
-        if isAcceptTab, let current = suggestion, case .typos = current.kind {
-            lastTabAccept = nil
         } else {
-            if isAcceptTab, let field { lastTabAccept = (.now, field.id) } else { lastTabAccept = nil }
+            doubleTabGate.reset()
         }
         action()
     }
