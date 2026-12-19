@@ -1486,6 +1486,11 @@ final class CompletionCoordinator {
 
     /// Uses established words and phrase associations in the local writing profile to order fallback candidates.
     /// The language model still scores the candidate set against the sentence context.
+    private func isKnownWord(_ word: String) -> Bool {
+        guard let memory = services.memory else { return false }
+        return (try? memory.sessionCount(containing: word)) ?? 0 >= Self.knownWordSessions
+    }
+
     private func personalizedTypoCandidates(
         _ misspelling: Misspelling, before: String, language: String?, sessionCounts: [String: Int]
     ) -> Misspelling {
@@ -1498,7 +1503,7 @@ final class CompletionCoordinator {
         let followerTable = followers.flatMap {
             $0.language == language && $0.generation == generation ? $0.value : nil
         } ?? [:]
-        let previousWord = SpellCheck.tokens(in: Array(before)).last?.word.lowercased()
+        let previousWord = before.split(whereSeparator: { !$0.isLetter && !$0.isNumber && $0 != "'" && $0 != "’" }).last.map { String($0).lowercased() }
         let contextualWeights = previousWord.flatMap { followerTable[$0] } ?? [:]
 
         var ranked = misspelling
@@ -2075,7 +2080,7 @@ final class CompletionCoordinator {
         if let error = outcome.proposerError {
             Self.log.info("Proofread without a rewrite to propose edits: \(error.localizedDescription, privacy: .public)")
         }
-        Self.log.info("Proofread \(scope.text.count, privacy: .public) characters\(scope.isSelection ? " (selection)" : "", privacy: .public) with \(preferences.cloudProofreadingEnabled ? "opt-in cloud proofreader" : proposer.description, privacy: .public): \(outcome.edits.count, privacy: .public) edits; \(outcome.counts.description, privacy: .public)")
+        Self.log.info("Proofread \(scope.text.count, privacy: .public) characters\(scope.isSelection ? " (selection)" : "", privacy: .public) with \(self.preferences.cloudProofreadingEnabled ? "opt-in cloud proofreader" : proposer.description, privacy: .public): \(outcome.edits.count, privacy: .public) edits; \(outcome.counts.description, privacy: .public)")
         guard !outcome.edits.isEmpty else {
             let failed = score == nil && outcome.proposerError != nil
             showNotice(failed ? Badge("Proofread failed", icon: .alert) : Badge("No errors", icon: .check), in: latest)
