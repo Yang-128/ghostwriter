@@ -143,7 +143,7 @@ public struct OpenAIResponsesProofreader: ProofreadingProvider, Sendable {
         }
         guard let data = responseData else { throw ProofreadingProviderError.networkFailure }
         guard let envelope = try? JSONDecoder().decode(ResponsesResponse.self, from: data),
-              let content = envelope.output.first(where: { $0.type == "message" })?.content.first(where: { $0.type == "output_text" })?.text,
+              let content = envelope.output.first(where: { $0.type == "message" })?.content?.first(where: { $0.type == "output_text" })?.text,
               let contentData = content.data(using: .utf8),
               let payload = try? JSONDecoder().decode(CorrectionPayload.self, from: contentData)
         else {
@@ -188,7 +188,7 @@ private struct ResponsesResponse: Decodable {
             let text: String?
         }
         let type: String
-        let content: [Content]
+        let content: [Content]?
     }
     let output: [OutputItem]
 }
