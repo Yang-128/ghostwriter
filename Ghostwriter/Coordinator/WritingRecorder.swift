@@ -25,7 +25,7 @@ final class WritingRecorder {
     private var keys: [FieldID: String] = [:]
     private var writing: [FieldID: Field] = [:]
     private var latest: FieldSnapshot?
-    private var saved: (text: String, sends: Int)?
+    private var saved: (key: String, text: String, sends: Int)?
     private var lastSave = Date.distantPast
     private var saving: Task<Void, Never>?
     private var erasures: Int
@@ -76,6 +76,7 @@ final class WritingRecorder {
         save()
         if let id = latest?.id, writing[id]?.state.hasTyped == false {
             writing[id] = nil
+            keys[id] = nil
         }
         latest = nil
     }
@@ -102,6 +103,7 @@ final class WritingRecorder {
         guard writing.count > Self.trackedFields,
               let oldest = writing.min(by: { $0.value.used < $1.value.used })?.key else { return }
         writing[oldest] = nil
+        keys[oldest] = nil
     }
 
     private func save() {
@@ -109,8 +111,8 @@ final class WritingRecorder {
         forgetErasedWriting()
         guard let memory, let snapshot = latest, isAllowed(snapshot), let state = writing[snapshot.id]?.state else { return }
         let text = Self.text(of: snapshot)
-        guard saved?.text != text || saved?.sends != state.sends else { return }
-        saved = (text, state.sends)
+        guard saved?.key != key || saved?.text != text || saved?.sends != state.sends else { return }
+        saved = (key, text, state.sends)
         let key = key
         let erasures = erasures
         let sampleLength = Self.languageSampleLength
