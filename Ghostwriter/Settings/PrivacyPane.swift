@@ -24,7 +24,7 @@ struct PrivacyPane: View {
                 }
                 SettingRow(PrivacySetting.recordedWriting, subtitle: recordedSubtitle) {
                     Button("Erase All\u{2026}", role: .destructive) { isConfirmingErase = true }
-                        .disabled(services.memory == nil || count == 0)
+                        .disabled((services.memory == nil || count == 0) && !preferences.hasTypoFeedback)
                 }
                 if let errorMessage {
                     Label(errorMessage, systemImage: "exclamationmark.triangle")
@@ -55,7 +55,7 @@ struct PrivacyPane: View {
         .confirmationDialog("Erase all recorded writing?", isPresented: $isConfirmingErase) {
             Button("Erase", role: .destructive, action: erase)
         } message: {
-            Text("This deletes \(count ?? 0) recorded texts and learned typo-correction feedback from this Mac. Suggestions stop adapting to your style until you write more. This can\u{2019}t be undone.")
+            Text("This deletes recorded writing and learned typo-correction feedback from this Mac. Suggestions stop adapting to your style until you write more. This can\u{2019}t be undone.")
         }
         .confirmationDialog("Reset all settings?", isPresented: $isConfirmingReset) {
             Button("Reset", role: .destructive, action: preferences.resetAll)
@@ -84,13 +84,14 @@ struct PrivacyPane: View {
     }
 
     private func erase() {
-        guard let memory = services.memory else { return }
-        do {
-            try memory.eraseWriting(bundleID: nil)
-            errorMessage = nil
-        } catch {
-            Self.log.error("Erasing writing failed: \(error.localizedDescription, privacy: .public)")
-            errorMessage = error.localizedDescription
+        if let memory = services.memory {
+            do {
+                try memory.eraseWriting(bundleID: nil)
+                errorMessage = nil
+            } catch {
+                Self.log.error("Erasing writing failed: \(error.localizedDescription, privacy: .public)")
+                errorMessage = error.localizedDescription
+            }
         }
         preferences.clearTypoFeedback()
         load()
