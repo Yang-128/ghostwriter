@@ -87,6 +87,7 @@ final class CompletionCoordinator {
     private var followers: (language: String?, generation: Int, value: [String: [String: Double]])?
     private var monitorsStarted = false
     private var clipboardMonitoring = false
+    private var ocrPrewarm: Task<Void, Never>?
     private var permissionTimer: Timer?
     private var shortcutTasks: [Task<Void, Never>] = []
     private var proofreading: Task<Void, Never>?
@@ -136,9 +137,7 @@ final class CompletionCoordinator {
         power.start()
         models.start()
         followClipboardContext()
-        if preferences.ocrEnabled, appState.screenRecordingGranted {
-            Task { await ScreenContextProvider.prewarmOCR() }
-        }
+        followOCRPrewarm()
         listenForShortcuts()
         followFeatureShortcuts()
         followPracticeField()
@@ -155,6 +154,8 @@ final class CompletionCoordinator {
     func stop() {
         ClipboardReader.stopMonitoring()
         clipboardMonitoring = false
+        ocrPrewarm?.cancel()
+        ocrPrewarm = nil
         recorder.finish()
         hideAll()
         cancelGeneration()
@@ -183,6 +184,22 @@ final class CompletionCoordinator {
             KeyboardShortcuts.enable(name)
         } else {
             KeyboardShortcuts.disable(name)
+        }
+    }
+
+    /// Prewarm only while OCR is enabled and permission is granted, including changes after launch.
+    private func followOCRPrewarm() {
+        let enabled = withObservationTracking {
+            preferences.ocrEnabled && appState.screenRecordingGranted
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.followOCRPrewarm() }
+        }
+        if enabled {
+            guard ocrPrewarm == nil else { return }
+            ocrPrewarm = Task { await ScreenContextProvider.prewarmOCR() }
+        } else {
+            ocrPrewarm?.cancel()
+            ocrPrewarm = nil
         }
     }
 
