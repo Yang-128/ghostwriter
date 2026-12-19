@@ -141,6 +141,8 @@ final class Preferences {
         TypoFeedback(records: typoFeedbackRecords).learnedCorrection(for: word)
     }
 
+    var hasTypoFeedback: Bool { !typoFeedbackRecords.isEmpty }
+
     func clearTypoFeedback() {
         typoFeedbackRecords = []
     }
