@@ -61,7 +61,7 @@ final class Preferences {
     }
 
     var terminalAgentPrompts: Bool {
-        get { value(\.terminalAgentPrompts, default: true) }
+        get { value(\.terminalAgentPrompts, default: false) }
         set { setValue(newValue, \.terminalAgentPrompts) }
     }
 
@@ -302,7 +302,7 @@ final class Preferences {
     }
 
     var showWordCountInMenuBar: Bool {
-        get { value(\.showWordCountInMenuBar, default: true) }
+        get { value(\.showWordCountInMenuBar, default: false) }
         set { setValue(newValue, \.showWordCountInMenuBar) }
     }
 
