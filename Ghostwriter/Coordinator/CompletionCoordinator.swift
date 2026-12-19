@@ -71,7 +71,7 @@ final class CompletionCoordinator {
     private var insertion: Task<Void, Never>?
     private var lastTyping: ContinuousClock.Instant?
     private var lastTabAccept: (at: ContinuousClock.Instant, fieldID: FieldID)?
-    private var pendingDoubleTabField: FieldID?
+    private var pendingDoubleTabField: (id: FieldID, at: ContinuousClock.Instant)?
     private var pausedUntil: ContinuousClock.Instant?
     private var typedTail = ""
     private var typedSinceRead = ""
@@ -414,7 +414,8 @@ final class CompletionCoordinator {
         }
         field = snapshot
         if let pending = pendingDoubleTabField {
-            if pending != snapshot.id || !snapshot.selectedText.isEmpty || appState.isPaused(bundleID: snapshot.app.bundleID) {
+            if pending.id != snapshot.id || ContinuousClock.now - pending.at > .seconds(1)
+                || !snapshot.selectedText.isEmpty || appState.isPaused(bundleID: snapshot.app.bundleID) {
                 pendingDoubleTabField = nil
             } else if let current = suggestion, current.anchor == snapshot.textBefore {
                 pendingDoubleTabField = nil
@@ -1097,6 +1098,8 @@ final class CompletionCoordinator {
     }
 
     private func hideSuggestion() {
+        pendingDoubleTabField = nil
+        lastTabAccept = nil
         acceptWatchdog?.cancel()
         acceptWatchdog = nil
         if case .typos = suggestion?.kind {
@@ -1193,7 +1196,7 @@ final class CompletionCoordinator {
                 if current.anchor == field.textBefore {
                     acceptAll()
                 } else {
-                    pendingDoubleTabField = field.id
+                    pendingDoubleTabField = (field.id, .now)
                 }
                 return
             }
