@@ -26,6 +26,8 @@ struct GeneralPane: View {
             }
             .confirmationDialog("Apply the lightweight core profile?", isPresented: $isConfirmingCoreProfile) {
                 Button("Apply core profile") {
+                    preferences.terminalAgentPrompts = false
+                    preferences.showWordCountInMenuBar = false
                     preferences.emojiEnabled = false
                     preferences.draftEnabled = false
                     preferences.selectionActionsEnabled = false
