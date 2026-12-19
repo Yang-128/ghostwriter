@@ -136,6 +136,18 @@ private struct BlockingProofreadingTransport: ProofreadingHTTPTransport {
         }
     }
 
+    @Test func acceptsReasoningItemsWithoutMessageContent() async throws {
+        let message = try JSONSerialization.jsonObject(with: response("A corrected sentence.")) as! [String: Any]
+        var output = message["output"] as! [[String: Any]]
+        output.insert(["type": "reasoning", "id": "reasoning-test"], at: 0)
+        let body = try JSONSerialization.data(withJSONObject: ["output": output])
+        let provider = OpenAIResponsesProofreader(
+            model: "test-model", credential: { "test-secret" },
+            transport: StubProofreadingTransport(body: body, status: 200)
+        )
+        #expect(try await provider.proofread("A corrected sentnce.", language: "en") == "A corrected sentence.")
+    }
+
     @Test func rejectsMalformedProviderResponses() async {
         let provider = OpenAIResponsesProofreader(
             model: "test-model", credential: { "test-secret" },
