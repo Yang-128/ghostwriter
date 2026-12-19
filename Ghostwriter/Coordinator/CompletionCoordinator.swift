@@ -71,7 +71,7 @@ final class CompletionCoordinator {
     private var insertion: Task<Void, Never>?
     private var lastTyping: ContinuousClock.Instant?
     private var lastTabAccept: (at: ContinuousClock.Instant, fieldID: FieldID)?
-    private var pendingDoubleTabField: (id: FieldID, at: ContinuousClock.Instant)?
+    private var pendingDoubleTabField: (id: FieldID, anchor: String, at: ContinuousClock.Instant)?
     private var pausedUntil: ContinuousClock.Instant?
     private var typedTail = ""
     private var typedSinceRead = ""
@@ -417,10 +417,16 @@ final class CompletionCoordinator {
             if pending.id != snapshot.id || ContinuousClock.now - pending.at > .seconds(1)
                 || !snapshot.selectedText.isEmpty || appState.isPaused(bundleID: snapshot.app.bundleID) {
                 pendingDoubleTabField = nil
-            } else if let current = suggestion, current.anchor == snapshot.textBefore {
+            } else if let current = suggestion {
+                if current.anchor != pending.anchor {
+                    pendingDoubleTabField = nil
+                } else if current.anchor == snapshot.textBefore {
+                    pendingDoubleTabField = nil
+                    acceptAll()
+                    return
+                }
+            } else {
                 pendingDoubleTabField = nil
-                acceptAll()
-                return
             }
             // A field can report the pre-insertion text before the accepted word lands.
             // Keep the second Tab pending until the matching echo arrives; the insertion
@@ -1196,7 +1202,7 @@ final class CompletionCoordinator {
                 if current.anchor == field.textBefore {
                     acceptAll()
                 } else {
-                    pendingDoubleTabField = (field.id, .now)
+                    pendingDoubleTabField = (field.id, current.anchor, .now)
                 }
                 return
             }
