@@ -96,6 +96,7 @@ struct TypoConfig: Encodable {
     var autoFixMargin: Double?
     var all: TypoTally
     var byLanguage: [String: TypoTally]
+    var byOperation: [String: TypoTally]
 }
 
 struct TypoLatency: Encodable {
@@ -191,7 +192,8 @@ func evaluateTypos(_ options: Options, set: URL) async throws {
     func config(_ name: String, offer: Double?, autoFix: Double?, _ verdicts: [TypoJudge.Verdict]) -> TypoConfig {
         let items = Array(zip(results, verdicts))
         let byLanguage = Dictionary(grouping: items) { $0.0.lang }.mapValues(TypoTally.init)
-        return TypoConfig(name: name, offerMargin: offer, autoFixMargin: autoFix, all: TypoTally(items), byLanguage: byLanguage)
+        let byOperation = Dictionary(grouping: items) { $0.0.operation ?? $0.0.kind }.mapValues(TypoTally.init)
+        return TypoConfig(name: name, offerMargin: offer, autoFixMargin: autoFix, all: TypoTally(items), byLanguage: byLanguage, byOperation: byOperation)
     }
 
     let defaults = TypoJudge()
@@ -279,6 +281,14 @@ func printTypoReport(results: [TypoResult], configs: [TypoConfig], latency: Typo
         print(header.replacingOccurrences(of: "config", with: "lang  "))
         for language in languages {
             if let tally = config.byLanguage[language] { print(row(language, tally)) }
+        }
+    }
+
+    for config in configs where config.name == "spell checker" || config.name == "judge default" {
+        print("\n\(config.name) by error operation (clean rows grouped separately)")
+        print(header.replacingOccurrences(of: "config", with: "operation"))
+        for operation in config.byOperation.keys.sorted() {
+            if let tally = config.byOperation[operation] { print(row(operation, tally)) }
         }
     }
 
