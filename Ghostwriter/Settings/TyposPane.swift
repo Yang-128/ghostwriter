@@ -1,5 +1,6 @@
 import Input
 import KeyboardShortcuts
+import Proofing
 import SwiftUI
 
 struct TyposPane: View {
