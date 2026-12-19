@@ -190,7 +190,7 @@ final class CompletionCoordinator {
     /// Prewarm only while OCR is enabled and permission is granted, including changes after launch.
     private func followOCRPrewarm() {
         let enabled = withObservationTracking {
-            preferences.ocrEnabled && appState.screenRecordingGranted
+            preferences.ocrEnabled && appState.screenRecordingGranted && isOnEverywhere
         } onChange: { [weak self] in
             Task { @MainActor in self?.followOCRPrewarm() }
         }
