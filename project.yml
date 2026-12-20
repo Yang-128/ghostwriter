@@ -54,7 +54,14 @@ targets:
         SWIFT_EMIT_LOC_STRINGS: YES
         STRING_CATALOG_GENERATE_SYMBOLS: YES
       configs:
+        Debug:
+          # Local development builds use ad-hoc signing and do not require a Developer ID certificate.
+          CODE_SIGN_IDENTITY: "-"
+          CODE_SIGN_STYLE: Manual
+          CODE_SIGNING_REQUIRED: NO
         Release:
+          CODE_SIGN_IDENTITY: Developer ID Application
+          CODE_SIGN_STYLE: Manual
           OTHER_CODE_SIGN_FLAGS: --timestamp
     dependencies:
       - package: GhostwriterKit
