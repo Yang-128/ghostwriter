@@ -37,4 +37,4 @@ jobs:
         run: |
           xcodegen generate
           xcodebuild -project Ghostwriter.xcodeproj -scheme Ghostwriter -configuration Debug \
-            -destination 'platform=macOS,arch=arm64' CODE_SIGNING_ALLOWED=NO build
+            -destination 'platform=macOS,arch=arm64' build
