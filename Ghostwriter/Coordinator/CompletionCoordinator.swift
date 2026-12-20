@@ -1424,7 +1424,9 @@ final class CompletionCoordinator {
               snapshot.selectedText.isEmpty, snapshot.kind != .code, snapshot.kind != .terminal,
               SpellCheck.finishesWord(snapshot.textBefore), !InputSource.isInputMethodActive else { return nil }
         let language = LanguageDetector.language(ofTextBefore: snapshot.textBefore)
-        let found = preferences.sentenceTypoCheck && SpellCheck.endsSentence(snapshot.textBefore)
+        // Check the entire current sentence fragment after each completed word. This catches earlier
+        // misspellings even when the sentence is still being typed or has malformed punctuation.
+        let found = preferences.sentenceTypoCheck
             ? SpellCheck.sentence(endingAt: snapshot.textBefore, language: language)
             : SpellCheck.lastWord(in: snapshot.textBefore, language: language).map { [$0] } ?? []
         let ignored = Set(preferences.ignoredTypoWords)
@@ -1475,9 +1477,9 @@ final class CompletionCoordinator {
             if fixes.isEmpty || !preferences.suppressOnTypo { requestCompletion(for: snapshot) }
             return
         }
-        if preferences.autoFixTypos, automatic, fixes.count == 1, let fix = fixes.first, fix.endsText(snapshot.textBefore),
+        if preferences.autoFixTypos, automatic, let lastFix = fixes.last, lastFix.endsText(snapshot.textBefore),
            Self.autoFixLanguages.contains(language ?? "") {
-            autoFix(fix, in: snapshot)
+            autoFix(fixes, in: snapshot)
             return
         }
         let candidates = [fixes.map(\.correction).joined(separator: " ")]
@@ -1607,14 +1609,14 @@ final class CompletionCoordinator {
         hideSuggestion()
     }
 
-    private func autoFix(_ fix: TypoFix, in snapshot: FieldSnapshot) {
+    private func autoFix(_ fixes: [TypoFix], in snapshot: FieldSnapshot) {
         let signpost = Self.signposter.beginInterval("TypoApply")
         defer { Self.signposter.endInterval("TypoApply", signpost) }
-        guard let edit = edit(applying: [fix], in: snapshot) else { return }
-        preferences.recordAcceptedTypo(fix.word, correction: fix.correction)
-        recordAcceptance(of: fix.correction, kind: .typo, bundleID: snapshot.app.bundleID)
-        armUndo(.typed(edit, ignoring: [fix.word]), in: snapshot)
-        markChanged(TypoFix.correctedWords([fix], in: snapshot.textBefore), filled: false, endingWith: edit.corrected, in: snapshot)
+        guard !fixes.isEmpty, let edit = edit(applying: fixes, in: snapshot) else { return }
+        fixes.forEach { preferences.recordAcceptedTypo($0.word, correction: $0.correction) }
+        recordAcceptance(of: fixes.map(\.correction).joined(separator: " "), kind: .typo, bundleID: snapshot.app.bundleID)
+        armUndo(.typed(edit, ignoring: fixes.map(\.word)), in: snapshot)
+        markChanged(TypoFix.correctedWords(fixes, in: snapshot.textBefore), filled: false, endingWith: edit.corrected, in: snapshot)
         continueAfter(edit, in: snapshot)
     }
 
