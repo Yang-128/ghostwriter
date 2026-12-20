@@ -168,6 +168,17 @@ import Testing
         #expect(!TypoJudge.differsByOneInsertionOrOmission("word", "word"))
     }
 
+    @Test func requiresSentenceModelEvidenceForShortValidWords() async {
+        let shortWord = Misspelling(
+            word: "fi", distanceFromEnd: 1, guesses: ["fix", "fit", "fin"], requiresContextualScore: true
+        )
+        #expect(await TypoJudge().judge(shortWord, score: nil).verdict == .keep)
+        let contextual = await TypoJudge().judge(shortWord) {
+            ["fi": -20, "fix": -2, "fit": -13, "fin": -14][$0] ?? -99
+        }
+        #expect(contextual.verdict == .autoFix("fix"))
+    }
+
     @Test func offersTheFirstGuessWithoutAModelWhenTheCorrectionIsNotUnambiguous() async {
         #expect(await TypoJudge().judge(typo, score: nil).verdict == .autoFix("tomorrow"))
     }
