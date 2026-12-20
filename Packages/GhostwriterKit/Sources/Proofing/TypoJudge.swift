@@ -72,6 +72,9 @@ public struct TypoJudge: Sendable {
     ) async -> Judgment {
         guard let first = misspelling.guesses.first else { return Judgment(verdict: .keep, margin: nil) }
         guard let score else {
+            if misspelling.requiresContextualScore {
+                return Judgment(verdict: .keep, margin: nil)
+            }
             // Without a loaded language model, only auto-apply a uniquely safe dictionary correction:
             // exactly one inserted or omitted character, with no competing one-edit candidate.
             let oneEdit = misspelling.guesses.filter { Self.differsByOneInsertionOrOmission(misspelling.word, $0) }
