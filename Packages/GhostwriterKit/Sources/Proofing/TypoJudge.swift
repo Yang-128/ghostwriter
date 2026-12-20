@@ -40,13 +40,46 @@ public struct TypoJudge: Sendable {
         self.autoFixGap = autoFixGap
     }
 
+    /// True only when one string is formed from the other by inserting or deleting one Character.
+    /// Substitutions and transpositions are deliberately excluded from model-free automatic correction.
+    static func differsByOneInsertionOrOmission(_ lhs: String, _ rhs: String) -> Bool {
+        let left = Array(lhs.lowercased())
+        let right = Array(rhs.lowercased())
+        guard abs(left.count - right.count) == 1 else { return false }
+        let shorter = left.count < right.count ? left : right
+        let longer = left.count < right.count ? right : left
+        var shortIndex = 0
+        var longIndex = 0
+        var skipped = false
+        while shortIndex < shorter.count, longIndex < longer.count {
+            if shorter[shortIndex] == longer[longIndex] {
+                shortIndex += 1
+                longIndex += 1
+            } else if skipped {
+                return false
+            } else {
+                skipped = true
+                longIndex += 1
+            }
+        }
+        return true
+    }
+
     /// - Parameter score: The log probability of the text, a candidate word followed by the same suffix for every
     ///   candidate, as the continuation of the text before the word. Nil when no model is loaded.
     public func judge(
         _ misspelling: Misspelling, score: (@Sendable (String) async throws -> Double)?
     ) async -> Judgment {
         guard let first = misspelling.guesses.first else { return Judgment(verdict: .keep, margin: nil) }
-        guard let score else { return Judgment(verdict: .offer(first), margin: nil) }
+        guard let score else {
+            // Without a loaded language model, only auto-apply a uniquely safe dictionary correction:
+            // exactly one inserted or omitted character, with no competing one-edit candidate.
+            let oneEdit = misspelling.guesses.filter { Self.differsByOneInsertionOrOmission(misspelling.word, $0) }
+            if oneEdit.count == 1, oneEdit[0] == first {
+                return Judgment(verdict: .autoFix(first), margin: nil)
+            }
+            return Judgment(verdict: .offer(first), margin: nil)
+        }
         do {
             let typed = try await score(misspelling.word)
             var scored: [(word: String, logprob: Double)] = []
