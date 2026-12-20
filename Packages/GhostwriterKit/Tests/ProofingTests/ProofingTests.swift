@@ -51,6 +51,14 @@ import Testing
         #expect(SpellCheck.lastWord(in: "it is ot ", language: "en") == nil)
     }
 
+    @Test func shortTwoLetterTokensCanBeCheckedForContextualCompletions() {
+        let characters = Array("didn't fi ")
+        let token = #require(SpellCheck.tokens(in: characters).last)
+        #expect(token.word == "fi")
+        #expect(SpellCheck.isCheckable(token, in: characters))
+    }
+
+
     @Test func skipsHandlesTagsPathsAndDomains() {
         #expect(SpellCheck.lastWord(in: "ping @tomorow ", language: "en") == nil)
         #expect(SpellCheck.lastWord(in: "see #tomorow ", language: "en") == nil)
