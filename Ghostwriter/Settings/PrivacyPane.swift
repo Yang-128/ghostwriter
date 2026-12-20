@@ -42,7 +42,7 @@ struct PrivacyPane: View {
                     Button("Show in Finder", action: services.models.revealModelsFolder)
                 }
             } footer: {
-                Text("Ghostwriter connects to the internet to download models and check for updates. If you enable cloud proofreading, the passage being proofread is also sent to OpenAI.")
+                Text("Ghostwriter connects to the internet to download models and check for updates. If you enable cloud proofreading, the passage being proofread is also sent to Google Gemini.")
             }
 
             Section {
