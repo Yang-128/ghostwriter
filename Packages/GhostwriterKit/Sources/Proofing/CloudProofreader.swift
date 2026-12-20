@@ -20,13 +20,13 @@ public enum ProofreadingProviderError: Error, Sendable, Equatable {
 extension ProofreadingProviderError: LocalizedError {
     public var errorDescription: String? {
         switch self {
-        case .missingCredential: "No cloud proofreading API key is saved in Keychain."
-        case .invalidConfiguration: "The cloud proofreading endpoint or model is not configured correctly."
+        case .missingCredential: "No Google Gemini API key is saved in Keychain."
+        case .invalidConfiguration: "The Gemini endpoint or model is not configured correctly."
         case .inputTooLong: "The passage is empty or exceeds the cloud proofreading limit."
-        case .httpStatus(let status): "The proofreading provider returned HTTP \(status)."
-        case .networkFailure: "The proofreading request failed after one retry."
-        case .invalidResponse: "The proofreading provider returned an invalid response."
-        case .emptyCorrection: "The proofreading provider returned an empty correction."
+        case .httpStatus(let status): "Google Gemini returned HTTP \(status)."
+        case .networkFailure: "The Gemini proofreading request failed after one retry."
+        case .invalidResponse: "Google Gemini returned an invalid response."
+        case .emptyCorrection: "Google Gemini returned an empty correction."
         case .rewriteRejected: "The proposed correction changes too much of the original passage."
         }
     }
@@ -47,9 +47,8 @@ private struct URLSessionProofreadingTransport: ProofreadingHTTPTransport {
     }
 }
 
-/// OpenAI Responses API adapter. The API key is supplied at request time by the app's
-/// credential store; this type never persists or logs it.
-public struct OpenAIResponsesProofreader: ProofreadingProvider, Sendable {
+/// Gemini generateContent adapter. The API key is supplied at request time and is never persisted or logged here.
+public struct GeminiProofreader: ProofreadingProvider, Sendable {
     public typealias Credential = @Sendable () throws -> String?
 
     private let endpoint: URL
@@ -60,15 +59,15 @@ public struct OpenAIResponsesProofreader: ProofreadingProvider, Sendable {
     private let maximumInputCharacters: Int
 
     public init(
-        endpoint: URL = URL(string: "https://api.openai.com/v1/responses")!,
-        model: String,
+        endpoint: URL? = nil,
+        model: String = "gemini-3.5-flash-lite",
         credential: @escaping Credential,
         transport: (any ProofreadingHTTPTransport)? = nil,
         timeout: TimeInterval = 25,
         maximumInputCharacters: Int = 12_000
     ) {
-        self.endpoint = endpoint
         self.model = model
+        self.endpoint = endpoint ?? URL(string: "https://generativelanguage.googleapis.com/v1beta/models/\(model):generateContent")!
         self.credential = credential
         self.transport = transport ?? URLSessionProofreadingTransport(session: .shared)
         self.timeout = timeout
@@ -76,7 +75,8 @@ public struct OpenAIResponsesProofreader: ProofreadingProvider, Sendable {
     }
 
     public func proofread(_ text: String, language: String? = nil) async throws -> String {
-        guard endpoint.scheme == "https", endpoint.host != nil, !model.isEmpty else {
+        guard endpoint.scheme == "https", endpoint.host == "generativelanguage.googleapis.com",
+              endpoint.path.hasSuffix(":generateContent"), !model.isEmpty else {
             throw ProofreadingProviderError.invalidConfiguration
         }
         guard !text.isEmpty, text.count <= maximumInputCharacters else {
@@ -88,34 +88,31 @@ public struct OpenAIResponsesProofreader: ProofreadingProvider, Sendable {
 
         let languageInstruction = language.map { " The language is \($0)." } ?? ""
         let system = """
-        You are a conservative proofreader. Correct only clear spelling, grammar, and punctuation errors.
-        Preserve the writer's meaning, wording, tone, formatting, and line breaks. Do not answer questions,
-        add content, explain edits, or rewrite correct prose. Return only a JSON object with one string field
-        named corrected_text. If the text is already correct, return it unchanged.\(languageInstruction)
+        You are a conservative proofreader. Correct clear spelling, grammar, and punctuation errors, including multiple
+        misspellings in malformed or unfinished sentences. Preserve the writer's meaning, wording, tone, formatting,
+        and line breaks. Do not answer questions, add content, explain edits, or rewrite correct prose. Return a JSON
+        object with one string field named corrected_text. If the text is already correct, return it unchanged.\(languageInstruction)
         """
-        let body = ResponsesRequest(
-            model: model,
-            instructions: system,
-            input: text,
-            store: false,
-            text: .init(format: .init(
-                type: "json_schema",
-                name: "proofread_result",
-                strict: true,
-                schema: .init(
-                    type: "object",
-                    properties: ["corrected_text": .init(type: "string")],
-                    required: ["corrected_text"],
-                    additionalProperties: false
-                )
-            ))
-        )
+        let body: [String: Any] = [
+            "system_instruction": ["parts": [["text": system]]],
+            "contents": [["role": "user", "parts": [["text": text]]]],
+            "generationConfig": [
+                "responseMimeType": "application/json",
+                "responseSchema": [
+                    "type": "OBJECT",
+                    "properties": ["corrected_text": ["type": "STRING"]],
+                    "required": ["corrected_text"],
+                    "propertyOrdering": ["corrected_text"]
+                ],
+                "thinkingConfig": ["thinkingLevel": "MINIMAL"]
+            ]
+        ]
 
         var request = URLRequest(url: endpoint, timeoutInterval: timeout)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
-        request.httpBody = try JSONEncoder().encode(body)
+        request.setValue(key, forHTTPHeaderField: "x-goog-api-key")
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
 
         var responseData: Data?
         for attempt in 0..<2 {
@@ -141,12 +138,11 @@ public struct OpenAIResponsesProofreader: ProofreadingProvider, Sendable {
                 try await Task.sleep(for: .milliseconds(250))
             }
         }
-        guard let data = responseData else { throw ProofreadingProviderError.networkFailure }
-        guard let envelope = try? JSONDecoder().decode(ResponsesResponse.self, from: data),
-              let content = envelope.output.first(where: { $0.type == "message" })?.content?.first(where: { $0.type == "output_text" })?.text,
+        guard let data = responseData,
+              let envelope = try? JSONDecoder().decode(GeminiResponse.self, from: data),
+              let content = envelope.candidates.first?.content.parts.compactMap(\.text).first,
               let contentData = content.data(using: .utf8),
-              let payload = try? JSONDecoder().decode(CorrectionPayload.self, from: contentData)
-        else {
+              let payload = try? JSONDecoder().decode(CorrectionPayload.self, from: contentData) else {
             throw ProofreadingProviderError.invalidResponse
         }
 
@@ -158,39 +154,15 @@ public struct OpenAIResponsesProofreader: ProofreadingProvider, Sendable {
     }
 }
 
-private struct ResponsesRequest: Encodable {
-    struct Schema: Encodable {
-        struct Property: Encodable { let type: String }
-        let type: String
-        let properties: [String: Property]
-        let required: [String]
-        let additionalProperties: Bool
-    }
-    struct StructuredFormat: Encodable {
-        let type: String
-        let name: String
-        let strict: Bool
-        let schema: Schema
-    }
-    struct TextConfiguration: Encodable { let format: StructuredFormat }
-
-    let model: String
-    let instructions: String
-    let input: String
-    let store: Bool
-    let text: TextConfiguration
-}
-
-private struct ResponsesResponse: Decodable {
-    struct OutputItem: Decodable {
+private struct GeminiResponse: Decodable {
+    struct Candidate: Decodable {
         struct Content: Decodable {
-            let type: String
-            let text: String?
+            struct Part: Decodable { let text: String? }
+            let parts: [Part]
         }
-        let type: String
-        let content: [Content]?
+        let content: Content
     }
-    let output: [OutputItem]
+    let candidates: [Candidate]
 }
 
 private struct CorrectionPayload: Decodable {
@@ -206,7 +178,7 @@ public protocol ProofreadingCredentialStore: Sendable {
     var hasCredential: Bool { get }
 }
 
-/// Login-Keychain storage for the API credential used by cloud proofreading.
+/// Login-Keychain storage for the Google Gemini API credential used by cloud proofreading.
 public struct KeychainProofreadingCredentialStore: ProofreadingCredentialStore {
     private let service: String
     private let account: String
@@ -247,7 +219,7 @@ public struct KeychainProofreadingCredentialStore: ProofreadingCredentialStore {
         if status == errSecItemNotFound {
             var item = query
             item[kSecValueData] = data
-            item[kSecAttrLabel] = "Ghostwriter cloud proofreading API key"
+            item[kSecAttrLabel] = "Ghostwriter Google Gemini proofreading API key"
             let addStatus = SecItemAdd(item as CFDictionary, nil)
             guard addStatus == errSecSuccess else { throw ProofreadingCredentialError.keychainFailure }
         } else if status != errSecSuccess {
