@@ -1,9 +1,10 @@
 import Foundation
 
-/// Decides with a language model whether a misspelling is a typo worth fixing. The spell checker alone flags
-/// names, jargon and words from other languages; the model keeps a word it finds as likely as the guesses.
-/// Common misspellings are frequent in a model's training text, so when the model ranks the spell checker's own
-/// autocorrection first, any lead is enough to offer it.
+/// Decides whether a misspelling is a typo worth fixing. The spell checker alone flags names, jargon and
+/// words from other languages; a language model can keep a word it finds as likely as the guesses. Common
+/// misspellings are frequent in a model's training text, so when it ranks the spell checker's own autocorrection
+/// first, any lead is enough to offer it. Without a scorer, only a unique one-character insertion or omission is
+/// auto-applied; ambiguous and context-only candidates are never changed automatically.
 public struct TypoJudge: Sendable {
     public enum Verdict: Sendable, Hashable {
         case keep
