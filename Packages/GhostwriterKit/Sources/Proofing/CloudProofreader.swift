@@ -183,8 +183,8 @@ public struct KeychainProofreadingCredentialStore: ProofreadingCredentialStore {
     private let service: String
     private let account: String
 
-    public init(service: String = Bundle.main.bundleIdentifier ?? "com.mshl.ghostwriter", account: String = "proofreading-api-key") {
-        self.service = service + ".cloud-proofreading"
+    public init(service: String = Bundle.main.bundleIdentifier ?? "com.mshl.ghostwriter", account: String = "gemini-api-key") {
+        self.service = service + ".gemini-cloud-proofreading"
         self.account = account
     }
 
