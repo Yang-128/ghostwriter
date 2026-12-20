@@ -144,8 +144,32 @@ import Testing
         #expect(other.verdict == .keep)
     }
 
-    @Test func offersTheFirstGuessWithoutAModel() async {
-        #expect(await TypoJudge().judge(typo, score: nil).verdict == .offer("tomorrow"))
+    @Test func automaticallyFixesAUniqueSingleInsertionOrOmissionWithoutAModel() async {
+        let omission = Misspelling(word: "tomorow", distanceFromEnd: 1, guesses: ["tomorrow", "tomorrows"])
+        let insertion = Misspelling(word: "tommorrow", distanceFromEnd: 1, guesses: ["tomorrow", "tomorrows"])
+        #expect(await TypoJudge().judge(omission, score: nil).verdict == .autoFix("tomorrow"))
+        #expect(await TypoJudge().judge(insertion, score: nil).verdict == .autoFix("tomorrow"))
+    }
+
+    @Test func doesNotAutomaticallyFixAmbiguousOrDifferentTypoShapesWithoutAModel() async {
+        let ambiguous = Misspelling(word: "teh", distanceFromEnd: 1, guesses: ["the", "tech"])
+        let substitution = Misspelling(word: "recieve", distanceFromEnd: 1, guesses: ["receive"])
+        let transposition = Misspelling(word: "hlelo", distanceFromEnd: 1, guesses: ["hello"])
+        #expect(await TypoJudge().judge(ambiguous, score: nil).verdict == .offer("the"))
+        #expect(await TypoJudge().judge(substitution, score: nil).verdict == .offer("receive"))
+        #expect(await TypoJudge().judge(transposition, score: nil).verdict == .offer("hello"))
+    }
+
+    @Test func recognizesOnlySingleInsertionsAndOmissions() {
+        #expect(TypoJudge.differsByOneInsertionOrOmission("tomorow", "tomorrow"))
+        #expect(TypoJudge.differsByOneInsertionOrOmission("tommorrow", "tomorrow"))
+        #expect(!TypoJudge.differsByOneInsertionOrOmission("recieve", "receive"))
+        #expect(!TypoJudge.differsByOneInsertionOrOmission("hlelo", "hello"))
+        #expect(!TypoJudge.differsByOneInsertionOrOmission("word", "word"))
+    }
+
+    @Test func offersTheFirstGuessWithoutAModelWhenTheCorrectionIsNotUnambiguous() async {
+        #expect(await TypoJudge().judge(typo, score: nil).verdict == .autoFix("tomorrow"))
     }
 
     @Test func keepsAWordWithoutGuesses() async {
