@@ -18,6 +18,10 @@ private struct StubProofreadingTransport: ProofreadingHTTPTransport {
         #expect(config?["responseMimeType"] as? String == "application/json")
         let thinking = config?["thinkingConfig"] as? [String: String]
         #expect(thinking?["thinkingLevel"] == "MINIMAL")
+        let systemInstruction = body?["systemInstruction"] as? [String: Any]
+        let systemParts = systemInstruction?["parts"] as? [[String: String]]
+        #expect(systemParts?.first?["text"] != nil)
+        #expect(body?["system_instruction"] == nil)
         let contents = body?["contents"] as? [[String: Any]]
         let parts = contents?.first?["parts"] as? [[String: String]]
         #expect(parts?.first?["text"] != nil)
