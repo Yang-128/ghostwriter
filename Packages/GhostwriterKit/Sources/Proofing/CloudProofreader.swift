@@ -94,7 +94,7 @@ public struct GeminiProofreader: ProofreadingProvider, Sendable {
         object with one string field named corrected_text. If the text is already correct, return it unchanged.\(languageInstruction)
         """
         let body: [String: Any] = [
-            "system_instruction": ["parts": [["text": system]]],
+            "systemInstruction": ["parts": [["text": system]]],
             "contents": [["role": "user", "parts": [["text": text]]]],
             "generationConfig": [
                 "responseMimeType": "application/json",
