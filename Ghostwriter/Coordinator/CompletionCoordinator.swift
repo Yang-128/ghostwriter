@@ -1478,12 +1478,20 @@ final class CompletionCoordinator {
             if fixes.isEmpty || !preferences.suppressOnTypo { requestCompletion(for: snapshot) }
             return
         }
-        // Apply only independently high-confidence fixes. An ambiguous word elsewhere in the
-        // sentence must not block a safe one-character insertion/omission at the caret.
-        if preferences.autoFixTypos, let lastFix = automaticFixes.last, lastFix.endsText(snapshot.textBefore),
-           Self.autoFixLanguages.contains(language ?? "") {
-            autoFix(automaticFixes, in: snapshot)
-            return
+        // In automatic mode, apply the corrections already accepted by the judge rather than
+        // leaving them in the suggestion card. A completed sentence is also a safe point to
+        // apply earlier words, even when the final word itself was not misspelled.
+        if preferences.autoFixTypos, Self.autoFixLanguages.contains(language ?? "") {
+            if SpellCheck.endsSentence(snapshot.textBefore) {
+                autoFix(fixes, in: snapshot)
+                return
+            }
+            if let lastFix = fixes.last, lastFix.endsText(snapshot.textBefore) {
+                // Apply the current word immediately; leave earlier ambiguous offers alone.
+                let immediate = automaticFixes.filter { $0 != lastFix } + [lastFix]
+                autoFix(immediate, in: snapshot)
+                return
+            }
         }
         let candidates = [fixes.map(\.correction).joined(separator: " ")]
         show(ActiveSuggestion(fieldID: snapshot.id, anchor: snapshot.textBefore, candidates: candidates, kind: .typos(fixes)), in: snapshot)
