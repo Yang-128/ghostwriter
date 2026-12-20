@@ -8,12 +8,19 @@ public struct Misspelling: Sendable, Hashable {
     public var guesses: [String]
     /// The spell checker's own autocorrection, also first in `guesses`.
     public var correction: String?
+    /// Candidate completions for a short, dictionary-valid token. These require sentence-model evidence;
+    /// they must never be offered or auto-applied from dictionary ordering alone.
+    public var requiresContextualScore: Bool
 
-    public init(word: String, distanceFromEnd: Int, guesses: [String], correction: String? = nil) {
+    public init(
+        word: String, distanceFromEnd: Int, guesses: [String], correction: String? = nil,
+        requiresContextualScore: Bool = false
+    ) {
         self.word = word
         self.distanceFromEnd = distanceFromEnd
         self.guesses = guesses
         self.correction = correction
+        self.requiresContextualScore = requiresContextualScore
     }
 }
 
@@ -110,7 +117,7 @@ public enum SpellCheck {
 
     static func isCheckable(_ token: Token, in characters: [Character]) -> Bool {
         let word = token.word
-        guard word.count >= 3, word.allSatisfy({ $0.isLetter || apostrophes.contains($0) }) else { return false }
+        guard word.count >= 2, word.allSatisfy({ $0.isLetter || apostrophes.contains($0) }) else { return false }
         if word.dropFirst().contains(where: \.isUppercase) { return false }
         if let first = word.first, first.isUppercase, !isSentenceStart(token.start, in: characters) { return false }
         if token.start > 0, attachedToWord.contains(characters[token.start - 1]) || characters[token.start - 1] == "." { return false }
@@ -138,8 +145,22 @@ public enum SpellCheck {
         let misspelled = checker.checkSpelling(
             of: word, startingAt: 0, language: dictionary, wrap: false, inSpellDocumentWithTag: 0, wordCount: nil
         )
-        guard misspelled.location != NSNotFound else { return nil }
         let range = NSRange(location: 0, length: (word as NSString).length)
+        guard misspelled.location != NSNotFound else {
+            // A two-letter token can be a valid dictionary word ("fi") while still being an omitted-letter
+            // typo in context ("fix"). Ask the local suggestion model to disambiguate completions; never
+            // use completion ordering alone to change or flag a valid short word.
+            guard word.count == 2 else { return nil }
+            let completions = checker.completions(
+                forPartialWordRange: range, in: word, language: dictionary, inSpellDocumentWithTag: 0
+            ) ?? []
+            let guesses = Array(completions.filter { $0.count == word.count + 1 && $0.caseInsensitiveCompare(word) != .orderedSame }.prefix(maxGuesses))
+            guard !guesses.isEmpty else { return nil }
+            return Misspelling(
+                word: word, distanceFromEnd: characters.count - token.end, guesses: guesses,
+                requiresContextualScore: true
+            )
+        }
         let language = dictionary ?? checker.language()
         let correction = checker.correction(forWordRange: range, in: word, language: language, inSpellDocumentWithTag: 0)
         let guesses = checker.guesses(forWordRange: range, in: word, language: language, inSpellDocumentWithTag: 0) ?? []
