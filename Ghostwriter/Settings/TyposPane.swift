@@ -146,7 +146,7 @@ enum TyposSetting: SettingKey {
     var text: SettingText {
         switch self {
         case .typoFixes: SettingText("Suggest fixes for typos", subtitle: "Underlines a misspelled word and shows the fix below the line. Tab applies it; Esc stops flagging that word.", keywords: ["spelling", "correction", "autocorrect"])
-        case .autoFix: SettingText("Fix obvious typos as you type", subtitle: "Only when the dictionary and the model agree. Press Esc right after to undo and keep your word.", keywords: ["spelling", "autocorrect", "automatic"])
+        case .autoFix: SettingText("Fix obvious typos as you type", subtitle: "Automatically applies only high-confidence corrections, including unambiguous one-character insertions or omissions. Press Esc right after to undo.", keywords: ["spelling", "autocorrect", "automatic"])
         case .sentenceCheck: SettingText("Check the whole sentence as you type", subtitle: "Checks earlier words in the current sentence, even before you finish the sentence.", keywords: ["spelling", "sentence", "period"])
         case .holdBack: SettingText("Hold back suggestions after a likely typo", keywords: ["spelling"])
         case .ignoredWords: SettingText("Words not flagged", subtitle: "Words you kept with Esc or by undoing a fix.", keywords: ["ignore", "dictionary", "spelling", "learn"])
