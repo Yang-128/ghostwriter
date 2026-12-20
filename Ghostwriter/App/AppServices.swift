@@ -37,8 +37,8 @@ final class AppServices {
         self.downloader = downloader
         let cloudCredentials = credentialStore ?? KeychainProofreadingCredentialStore()
         self.cloudCredentials = cloudCredentials
-        cloudProofreader = proofreadingProvider ?? OpenAIResponsesProofreader(
-            model: "gpt-6-luna",
+        cloudProofreader = proofreadingProvider ?? GeminiProofreader(
+            model: "gemini-3.5-flash-lite",
             credential: { try cloudCredentials.key() }
         )
         models = ModelLibrary(preferences: preferences, appState: appState, downloader: downloader)
