@@ -8,29 +8,33 @@ private struct StubProofreadingTransport: ProofreadingHTTPTransport {
 
     func data(for request: URLRequest) async throws -> (Data, Int) {
         #expect(request.httpMethod == "POST")
-        #expect(request.url?.path == "/v1/responses")
+        #expect(request.url?.host == "generativelanguage.googleapis.com")
+        #expect(request.url?.path.hasSuffix(":generateContent") == true)
         #expect(request.value(forHTTPHeaderField: "Content-Type") == "application/json")
-        #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer test-secret")
-        let requestBody = try JSONSerialization.jsonObject(with: request.httpBody!) as? [String: Any]
-        #expect(requestBody?["store"] as? Bool == false)
-        return (body, status)
+        #expect(request.value(forHTTPHeaderField: "x-goog-api-key") == "test-secret")
+        #expect(request.value(forHTTPHeaderField: "Authorization") == nil)
+        let body = try JSONSerialization.jsonObject(with: request.httpBody!) as? [String: Any]
+        let config = body?["generationConfig"] as? [String: Any]
+        #expect(config?["responseMimeType"] as? String == "application/json")
+        let thinking = config?["thinkingConfig"] as? [String: String]
+        #expect(thinking?["thinkingLevel"] == "MINIMAL")
+        let contents = body?["contents"] as? [[String: Any]]
+        let parts = contents?.first?["parts"] as? [[String: String]]
+        #expect(parts?.first?["text"] != nil)
+        return (self.body, status)
     }
 }
-
 
 private actor FlakyProofreadingTransport: ProofreadingHTTPTransport {
     let body: Data
     private var attempts = 0
-
     init(body: Data) { self.body = body }
-
     func data(for request: URLRequest) async throws -> (Data, Int) {
         attempts += 1
         if attempts == 1 { throw URLError(.timedOut) }
         return (body, 200)
     }
 }
-
 
 private struct BlockingProofreadingTransport: ProofreadingHTTPTransport {
     func data(for request: URLRequest) async throws -> (Data, Int) {
@@ -41,13 +45,13 @@ private struct BlockingProofreadingTransport: ProofreadingHTTPTransport {
 
 @Suite struct CloudProofreaderTests {
     private func response(_ text: String) throws -> Data {
-        let content = try JSONSerialization.data(withJSONObject: ["corrected_text": text])
-        let contentString = String(data: content, encoding: .utf8)!
+        let payload = try JSONSerialization.data(withJSONObject: ["corrected_text": text])
         return try JSONSerialization.data(withJSONObject: [
-            "output": [["type": "message", "content": [["type": "output_text", "text": contentString]]]]
+            "candidates": [[
+                "content": ["parts": [["text": String(data: payload, encoding: .utf8)!]]]
+            ]]
         ])
     }
-
 
     @Test func keychainCredentialCanBeSavedReplacedAndDeleted() throws {
         let store = KeychainProofreadingCredentialStore(service: "com.mshl.ghostwriter.tests.\(UUID().uuidString)")
@@ -62,41 +66,29 @@ private struct BlockingProofreadingTransport: ProofreadingHTTPTransport {
         #expect(try store.key() == nil)
     }
 
-    @Test func returnsCorrectionAndPreservesSurroundingWhitespace() async throws {
+    @Test func sendsGeminiRequestAndReturnsCorrection() async throws {
         let transport = StubProofreadingTransport(body: try response("I will be there tomorrow."), status: 200)
-        let provider = OpenAIResponsesProofreader(
-            model: "test-model", credential: { "test-secret" }, transport: transport
-        )
+        let provider = GeminiProofreader(model: "gemini-3.5-flash-lite", credential: { "test-secret" }, transport: transport)
         let corrected = try await provider.proofread("  I will be there tomorow.  ", language: "en")
         #expect(corrected == "  I will be there tomorrow.  ")
     }
 
-
     @Test func retriesOneTransientNetworkFailure() async throws {
         let transport = FlakyProofreadingTransport(body: try response("A corrected sentence."))
-        let provider = OpenAIResponsesProofreader(
-            model: "test-model", credential: { "test-secret" }, transport: transport
-        )
+        let provider = GeminiProofreader(credential: { "test-secret" }, transport: transport)
         #expect(try await provider.proofread("A corrected sentnce.", language: "en") == "A corrected sentence.")
     }
 
-
-
     @Test func propagatesTaskCancellation() async {
-        let provider = OpenAIResponsesProofreader(
-            model: "test-model", credential: { "test-secret" },
-            transport: BlockingProofreadingTransport()
-        )
+        let provider = GeminiProofreader(credential: { "test-secret" }, transport: BlockingProofreadingTransport())
         let task = Task { try await provider.proofread("A sentence.", language: "en") }
         task.cancel()
-        await #expect(throws: CancellationError.self) {
-            try await task.value
-        }
+        await #expect(throws: CancellationError.self) { try await task.value }
     }
 
-    @Test func rejectsInsecureEndpoints() async {
-        let provider = OpenAIResponsesProofreader(
-            endpoint: URL(string: "http://example.com/v1/responses")!,
+    @Test func rejectsInsecureOrNonGeminiEndpoints() async {
+        let provider = GeminiProofreader(
+            endpoint: URL(string: "http://example.com/v1beta/models/test:generateContent")!,
             model: "test-model", credential: { "test-secret" },
             transport: StubProofreadingTransport(body: Data(), status: 200)
         )
@@ -106,10 +98,9 @@ private struct BlockingProofreadingTransport: ProofreadingHTTPTransport {
     }
 
     @Test func rejectsOversizedInputBeforeSendingRequest() async {
-        let provider = OpenAIResponsesProofreader(
-            model: "test-model", credential: { "test-secret" },
-            transport: StubProofreadingTransport(body: Data(), status: 200),
-            maximumInputCharacters: 12
+        let provider = GeminiProofreader(
+            credential: { "test-secret" },
+            transport: StubProofreadingTransport(body: Data(), status: 200), maximumInputCharacters: 12
         )
         await #expect(throws: ProofreadingProviderError.inputTooLong) {
             try await provider.proofread("This passage is too long.", language: "en")
@@ -117,9 +108,8 @@ private struct BlockingProofreadingTransport: ProofreadingHTTPTransport {
     }
 
     @Test func rejectsMissingCredentialsBeforeSendingRequest() async {
-        let provider = OpenAIResponsesProofreader(
-            model: "test-model", credential: { nil },
-            transport: StubProofreadingTransport(body: Data(), status: 200)
+        let provider = GeminiProofreader(
+            credential: { nil }, transport: StubProofreadingTransport(body: Data(), status: 200)
         )
         await #expect(throws: ProofreadingProviderError.missingCredential) {
             try await provider.proofread("A sentence.", language: "en")
@@ -127,30 +117,18 @@ private struct BlockingProofreadingTransport: ProofreadingHTTPTransport {
     }
 
     @Test func mapsHTTPFailuresWithoutIncludingResponseBody() async throws {
-        let transport = StubProofreadingTransport(body: Data("private response".utf8), status: 429)
-        let provider = OpenAIResponsesProofreader(
-            model: "test-model", credential: { "test-secret" }, transport: transport
+        let provider = GeminiProofreader(
+            credential: { "test-secret" },
+            transport: StubProofreadingTransport(body: Data("private response".utf8), status: 429)
         )
         await #expect(throws: ProofreadingProviderError.httpStatus(429)) {
             try await provider.proofread("A sentence.", language: "en")
         }
     }
 
-    @Test func acceptsReasoningItemsWithoutMessageContent() async throws {
-        let message = try JSONSerialization.jsonObject(with: response("A corrected sentence.")) as! [String: Any]
-        var output = message["output"] as! [[String: Any]]
-        output.insert(["type": "reasoning", "id": "reasoning-test"], at: 0)
-        let body = try JSONSerialization.data(withJSONObject: ["output": output])
-        let provider = OpenAIResponsesProofreader(
-            model: "test-model", credential: { "test-secret" },
-            transport: StubProofreadingTransport(body: body, status: 200)
-        )
-        #expect(try await provider.proofread("A corrected sentnce.", language: "en") == "A corrected sentence.")
-    }
-
     @Test func rejectsMalformedProviderResponses() async {
-        let provider = OpenAIResponsesProofreader(
-            model: "test-model", credential: { "test-secret" },
+        let provider = GeminiProofreader(
+            credential: { "test-secret" },
             transport: StubProofreadingTransport(body: Data("not json".utf8), status: 200)
         )
         await #expect(throws: ProofreadingProviderError.invalidResponse) {
@@ -159,8 +137,8 @@ private struct BlockingProofreadingTransport: ProofreadingHTTPTransport {
     }
 
     @Test func rejectsEmptyCorrections() async throws {
-        let provider = OpenAIResponsesProofreader(
-            model: "test-model", credential: { "test-secret" },
+        let provider = GeminiProofreader(
+            credential: { "test-secret" },
             transport: StubProofreadingTransport(body: try response("  "), status: 200)
         )
         await #expect(throws: ProofreadingProviderError.emptyCorrection) {
@@ -169,14 +147,13 @@ private struct BlockingProofreadingTransport: ProofreadingHTTPTransport {
     }
 
     @Test func rejectsLargeRewrites() async throws {
-        let original = "A short sentence."
         let rewrite = String(repeating: "A completely different response. ", count: 8)
-        let provider = OpenAIResponsesProofreader(
-            model: "test-model", credential: { "test-secret" },
+        let provider = GeminiProofreader(
+            credential: { "test-secret" },
             transport: StubProofreadingTransport(body: try response(rewrite), status: 200)
         )
         await #expect(throws: ProofreadingProviderError.rewriteRejected) {
-            try await provider.proofread(original, language: "en")
+            try await provider.proofread("A short sentence.", language: "en")
         }
     }
 }
