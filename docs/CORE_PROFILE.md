@@ -26,7 +26,7 @@ These switches remain individually configurable in Settings. The core profile do
 - Clipboard monitoring is started only when clipboard context is enabled.
 - Emoji indexing is lazy and is not initialized during ordinary startup.
 - OCR remains disabled by default and is only prewarmed when enabled and permission is available.
-- Writing memory and correction feedback remain on-device. Cloud proofreading is implemented as an explicit opt-in; when enabled, the proofread passage is sent to OpenAI. Its API key is stored in macOS Keychain.
+- Writing memory and correction feedback remain on-device. Cloud proofreading is implemented as an explicit opt-in; when enabled, the proofread passage is sent to Google Gemini (gemini-3.5-flash-lite). Its API key is stored in macOS Keychain.
 - Recent-window tracking still needs a deeper lifecycle audit; setting its context preference off does not, by itself, prove that every supporting object is never constructed.
 
 ## Validation still required
