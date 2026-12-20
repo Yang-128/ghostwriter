@@ -123,7 +123,7 @@ public struct GeminiProofreader: ProofreadingProvider, Sendable {
                     responseData = data
                     break
                 }
-                if attempt == 0, statusCode == 429 || statusCode >= 500 {
+                if attempt == 0, (statusCode == 429 || statusCode >= 500) {
                     try await Task.sleep(for: .milliseconds(250))
                     continue
                 }
