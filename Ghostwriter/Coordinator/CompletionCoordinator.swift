@@ -1453,7 +1453,7 @@ final class CompletionCoordinator {
         }
 
         var fixes: [TypoFix] = []
-        var automatic = true
+        var automaticFixes: [TypoFix] = []
         for (index, misspelling) in found.enumerated() {
             guard !Task.isCancelled else { return }
             if sessionCounts[misspelling.word.lowercased().folding(options: .diacriticInsensitive, locale: nil), default: 0] >= Self.knownWordSessions { continue }
@@ -1467,8 +1467,9 @@ final class CompletionCoordinator {
                 ranked, score: await typoScorer(for: snapshot, before: context.before, after: context.after)
             )
             guard let correction = judgment.verdict.correction else { continue }
-            if case .offer = judgment.verdict { automatic = false }
-            fixes.append(TypoFix(word: misspelling.word, correction: correction, distanceFromEnd: misspelling.distanceFromEnd))
+            let fix = TypoFix(word: misspelling.word, correction: correction, distanceFromEnd: misspelling.distanceFromEnd)
+            fixes.append(fix)
+            if case .autoFix = judgment.verdict { automaticFixes.append(fix) }
         }
         guard !Task.isCancelled, let current = field, current.id == snapshot.id, current.textBefore == snapshot.textBefore,
               typedSinceRead.isEmpty, suggestion == nil else { return }
@@ -1477,9 +1478,11 @@ final class CompletionCoordinator {
             if fixes.isEmpty || !preferences.suppressOnTypo { requestCompletion(for: snapshot) }
             return
         }
-        if preferences.autoFixTypos, automatic, let lastFix = fixes.last, lastFix.endsText(snapshot.textBefore),
+        // Apply only independently high-confidence fixes. An ambiguous word elsewhere in the
+        // sentence must not block a safe one-character insertion/omission at the caret.
+        if preferences.autoFixTypos, let lastFix = automaticFixes.last, lastFix.endsText(snapshot.textBefore),
            Self.autoFixLanguages.contains(language ?? "") {
-            autoFix(fixes, in: snapshot)
+            autoFix(automaticFixes, in: snapshot)
             return
         }
         let candidates = [fixes.map(\.correction).joined(separator: " ")]
