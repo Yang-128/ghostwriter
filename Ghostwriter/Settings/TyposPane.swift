@@ -147,7 +147,7 @@ enum TyposSetting: SettingKey {
         switch self {
         case .typoFixes: SettingText("Suggest fixes for typos", subtitle: "Underlines a misspelled word and shows the fix below the line. Tab applies it; Esc stops flagging that word.", keywords: ["spelling", "correction", "autocorrect"])
         case .autoFix: SettingText("Fix obvious typos as you type", subtitle: "Only when the dictionary and the model agree. Press Esc right after to undo and keep your word.", keywords: ["spelling", "autocorrect", "automatic"])
-        case .sentenceCheck: SettingText("Check each sentence when it ends", subtitle: "Offers fixes for typos you typed past.", keywords: ["spelling", "sentence", "period"])
+        case .sentenceCheck: SettingText("Check the whole sentence as you type", subtitle: "Checks earlier words in the current sentence, even before you finish the sentence.", keywords: ["spelling", "sentence", "period"])
         case .holdBack: SettingText("Hold back suggestions after a likely typo", keywords: ["spelling"])
         case .ignoredWords: SettingText("Words not flagged", subtitle: "Words you kept with Esc or by undoing a fix.", keywords: ["ignore", "dictionary", "spelling", "learn"])
         case .proofread: SettingText("Proofread", subtitle: "Fixes spelling, grammar and punctuation in the text around the cursor, or in the selection. Only words with mistakes change. Do it again or press Esc right after to undo.", keywords: ["typo", "spelling", "grammar", "autocorrect", "correct"])
