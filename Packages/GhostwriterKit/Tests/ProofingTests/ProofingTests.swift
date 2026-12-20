@@ -102,6 +102,14 @@ import Testing
         #expect(typos.map(\.distanceFromEnd) == [18, 14, 1])
     }
 
+    @Test func checksTheWholeUnfinishedSentenceFragment() {
+        #expect(SpellCheck.sentence(endingAt: "I recieve teh mail tomorow ", language: "en").map(\.word) == ["recieve", "teh", "tomorow"])
+    }
+
+    @Test func checksTheWholeSentenceAfterItsEnd() {
+        #expect(SpellCheck.sentence(endingAt: "I recieve teh mail tomorow.", language: "en").map(\.word) == ["recieve", "teh", "tomorow"])
+    }
+
     @Test func ignoresTrailingSpaceAfterTheSentenceEnd() {
         #expect(SpellCheck.sentence(endingAt: "I recieve it. ", language: "en").map(\.word) == ["recieve"])
     }
