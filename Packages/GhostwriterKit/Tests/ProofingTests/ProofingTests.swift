@@ -187,7 +187,7 @@ import Testing
         #expect(contextual.verdict == .autoFix("fix"))
     }
 
-    @Test func offersTheFirstGuessWithoutAModelWhenTheCorrectionIsNotUnambiguous() async {
+    @Test func autoFixesTheFirstGuessWithoutAModelWhenCorrectionIsUnambiguous() async {
         #expect(await TypoJudge().judge(typo, score: nil).verdict == .autoFix("tomorrow"))
     }
 
