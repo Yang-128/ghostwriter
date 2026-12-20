@@ -55,7 +55,7 @@ struct TyposPane: View {
                 SettingRow(TyposSetting.cloudProofread, isOn: $preferences.cloudProofreadingEnabled)
                     .disabled(!hasAPIKey)
                 HStack {
-                    SecureField("Provider API key", text: $apiKey)
+                    SecureField("Google Gemini API key", text: $apiKey)
                         .textContentType(.password)
                         .textFieldStyle(.roundedBorder)
                     Button("Save") { saveAPIKey() }
@@ -76,7 +76,7 @@ struct TyposPane: View {
             } header: {
                 Text("Cloud proofreading")
             } footer: {
-                Text("Optional. When enabled, the text being proofread is sent to OpenAI using the gpt-6-luna model. Your API key is stored in macOS Keychain, not UserDefaults. Inline typo detection remains local; the local model scores edits when available.")
+                Text("Optional. When enabled, the text being proofread is sent to Google Gemini using gemini-3.5-flash-lite. Create a Gemini API key in Google AI Studio. The key is stored in macOS Keychain. Inline typo detection and learning remain local.")
             }
         }
         .onAppear(perform: refreshCredentialStatus)
@@ -154,7 +154,7 @@ enum TyposSetting: SettingKey {
         case .proofreadOnTap: SettingText("Proofread when you tap a key on its own", keywords: ["modifier", "command", "tap"])
         case .proofreadTapKey: SettingText("Key to tap", keywords: ["modifier", "command", "option", "fn"])
         case .proofreadShortcut: SettingText("Proofread shortcut", keywords: ["hotkey"])
-        case .cloudProofread: SettingText("Use cloud proofreading", subtitle: "Send the selected passage or text around the cursor to OpenAI for conservative correction. Off by default.", keywords: ["api", "openai", "remote", "privacy"])
+        case .cloudProofread: SettingText("Use cloud proofreading", subtitle: "Send the selected passage or text around the cursor to Google Gemini for conservative correction. Off by default.", keywords: ["api", "google", "gemini", "remote", "privacy"])
         }
     }
 }
