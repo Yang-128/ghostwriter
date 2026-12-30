@@ -21,6 +21,11 @@ private struct UpdatesForm: View {
         _downloadsAutomatically = State(initialValue: updater.automaticallyDownloadsUpdates)
     }
 
+    private var hasUpdateFeed: Bool {
+        (Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") as? String)?
+            .trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
+    }
+
     var body: some View {
         SettingsPaneView(pane: .updates) {
             Section {
@@ -30,19 +35,24 @@ private struct UpdatesForm: View {
                             updater.automaticallyChecksForUpdates = on
                         }
                 }
+                .disabled(!hasUpdateFeed)
                 SettingRow(UpdatesSetting.autoDownload) {
                     Toggle("Download updates in the background", isOn: $downloadsAutomatically)
                         .onChange(of: downloadsAutomatically) { _, on in
                             updater.automaticallyDownloadsUpdates = on
                         }
                 }
-                .disabled(!checksAutomatically || !updater.allowsAutomaticUpdates)
+                .disabled(!hasUpdateFeed || !checksAutomatically || !updater.allowsAutomaticUpdates)
                 SettingRow(UpdatesSetting.lastChecked, subtitle: lastChecked) {
                     Button("Check Now") {
                         NSApp.activate()
                         updater.checkForUpdates()
                     }
-                    .disabled(!updater.canCheckForUpdates)
+                    .disabled(!hasUpdateFeed || !updater.canCheckForUpdates)
+                }
+            } footer: {
+                if !hasUpdateFeed {
+                    Text("Automatic updates are disabled in this fork so upstream releases cannot overwrite your local build. Pull and rebuild from git to update.")
                 }
             }
         }

@@ -1472,6 +1472,7 @@ final class CompletionCoordinator {
             if case .autoFix = judgment.verdict { automaticFixes.append(fix) }
         }
         guard !Task.isCancelled, let current = field, current.id == snapshot.id, current.textBefore == snapshot.textBefore,
+              current.textAfter == snapshot.textAfter, current.selectedText.isEmpty,
               typedSinceRead.isEmpty, suggestion == nil else { return }
         let offers = rule(for: snapshot).typoFixesEnabled ?? preferences.typoFixesEnabled
         guard offers, !fixes.isEmpty else {
@@ -2089,7 +2090,7 @@ final class CompletionCoordinator {
             showNotice(Badge("Proofread failed", icon: .alert), in: snapshot)
             return
         }
-        guard !Task.isCancelled, let latest = await tracker.snapshot(), latest.id == snapshot.id,
+        guard !Task.isCancelled, typedSinceRead.isEmpty, let latest = await tracker.snapshot(), latest.id == snapshot.id,
               latest.textBefore == snapshot.textBefore, latest.textAfter == snapshot.textAfter,
               latest.selectedText == snapshot.selectedText else {
             Self.log.info("Proofread skipped: the field changed")
@@ -2106,10 +2107,17 @@ final class CompletionCoordinator {
             return
         }
         guard await keysReleased(in: latest) else { return }
+        guard !Task.isCancelled, typedSinceRead.isEmpty, let ready = await tracker.snapshot(), ready.id == snapshot.id,
+              ready.textBefore == snapshot.textBefore, ready.textAfter == snapshot.textAfter,
+              ready.selectedText == snapshot.selectedText else {
+            Self.log.info("Proofread skipped: the field changed")
+            hideNotice()
+            return
+        }
         let correction = Correction(scope: scope, edits: outcome.edits)
         let applied = await perform(
             EditPlan.steps(for: outcome.edits, caret: scope.caret), on: scope.text, caret: scope.caret,
-            collapsingSelection: scope.isSelection, in: latest
+            collapsingSelection: scope.isSelection, in: ready
         )
         guard applied else { return }
         record(correction, in: latest)

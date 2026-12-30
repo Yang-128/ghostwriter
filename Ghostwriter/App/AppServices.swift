@@ -42,7 +42,8 @@ final class AppServices {
         snippets = SnippetLibrary(store: memory)
         cotypist = CotypistImporter(preferences: preferences, memory: memory, appRules: appRules)
         updateReminder = UpdateReminder(appState: appState)
-        updaterController = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: updateReminder)
+        let hasUpdateFeed = (Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") as? String)?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
+        updaterController = SPUStandardUpdaterController(startingUpdater: hasUpdateFeed, updaterDelegate: nil, userDriverDelegate: updateReminder)
         if !WritingAssistant.isAvailable {
             appState.foundationModelsUnavailableReason = WritingAssistant.unavailableReason ?? "Apple Intelligence is not available on this Mac."
         }

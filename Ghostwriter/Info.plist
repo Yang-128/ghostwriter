@@ -42,10 +42,6 @@
 	<key>NSSupportsSuddenTermination</key>
 	<false/>
 	<key>SUEnableAutomaticChecks</key>
-	<true/>
-	<key>SUFeedURL</key>
-	<string>https://mshll.github.io/ghostwriter/appcast.xml</string>
-	<key>SUPublicEDKey</key>
-	<string>WKMcbOcsrNjIK1es73mHAGe78Ovgfl/C81F+Nw5dXRI=</string>
+	<false/>
 </dict>
 </plist>
