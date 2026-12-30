@@ -187,6 +187,15 @@ import Testing
         #expect(contextual.verdict == .autoFix("fix"))
     }
 
+    @Test func keepsShortValidWordsWhenContextualScoringFails() async {
+        struct ScorerFailure: Error {}
+        let shortWord = Misspelling(
+            word: "fi", distanceFromEnd: 1, guesses: ["fix", "fit", "fin"], requiresContextualScore: true
+        )
+        let judgment = await TypoJudge().judge(shortWord) { _ in throw ScorerFailure() }
+        #expect(judgment.verdict == .keep)
+    }
+
     @Test func autoFixesTheFirstGuessWithoutAModelWhenCorrectionIsUnambiguous() async {
         #expect(await TypoJudge().judge(typo, score: nil).verdict == .autoFix("tomorrow"))
     }
@@ -208,6 +217,13 @@ import Testing
         #expect(tail.corrected == "receive the mail tomorrow.")
     }
 
+    @Test func fixesAnEarlierContextualTypoOnceFollowingTextArrives() throws {
+        let fix = TypoFix(word: "fi", correction: "fix", distanceFromEnd: 6)
+        let tail = try #require(TypoFix.tail(of: "I need to fi this ", applying: [fix]))
+        #expect(tail.original == "fi this ")
+        #expect(tail.corrected == "fix this ")
+    }
+
     @Test func handlesCorrectionsOfADifferentLength() throws {
         let fixes = [
             TypoFix(word: "alot", correction: "a lot", distanceFromEnd: 14),
@@ -225,6 +241,39 @@ import Testing
         let fix = TypoFix(word: "tomorow", correction: "tomorrow", distanceFromEnd: 2)
         #expect(fix.endsText("see you tomorow. "))
         #expect(!TypoFix(word: "teh", correction: "the", distanceFromEnd: 6).endsText("in teh mail "))
+    }
+}
+
+@Suite struct AutomaticSelection {
+    private let recieve = TypoFix(word: "recieve", correction: "receive", distanceFromEnd: 12)
+    private let mesage = TypoFix(word: "mesage", correction: "message", distanceFromEnd: 1)
+    private let fi = TypoFix(word: "fi", correction: "fix", distanceFromEnd: 6)
+
+    @Test func appliesOnlyApprovedAutomaticFixesAndSkipsOffers() {
+        let decision = TypoDecision(fixes: [recieve, mesage], automaticFixes: [mesage])
+        #expect(decision.immediateAutomaticFixes(autoFixEnabled: true, languageSupported: true) == [mesage])
+    }
+
+    @Test func neverAppliesSuggestionsWhenNothingIsApprovedForAutoFix() {
+        let decision = TypoDecision(fixes: [recieve], automaticFixes: [])
+        #expect(decision.immediateAutomaticFixes(autoFixEnabled: true, languageSupported: true).isEmpty)
+    }
+
+    @Test func appliesEarlierContextualAutoFixWithoutWaitingForSentenceEnd() {
+        let decision = TypoDecision(fixes: [fi], automaticFixes: [fi])
+        #expect(decision.immediateAutomaticFixes(autoFixEnabled: true, languageSupported: true) == [fi])
+    }
+
+    @Test func respectsAutoFixSettingAndSupportedLanguages() {
+        let decision = TypoDecision(fixes: [mesage], automaticFixes: [mesage])
+        #expect(decision.immediateAutomaticFixes(autoFixEnabled: false, languageSupported: true).isEmpty)
+        #expect(decision.immediateAutomaticFixes(autoFixEnabled: true, languageSupported: false).isEmpty)
+    }
+
+    @Test func preservesSentenceOrderAndIgnoresEntriesOutsideFixes() {
+        let extra = TypoFix(word: "teh", correction: "the", distanceFromEnd: 20)
+        let decision = TypoDecision(fixes: [recieve, mesage], automaticFixes: [mesage, extra, recieve])
+        #expect(decision.immediateAutomaticFixes(autoFixEnabled: true, languageSupported: true) == [recieve, mesage])
     }
 }
 

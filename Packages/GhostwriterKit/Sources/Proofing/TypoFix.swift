@@ -31,6 +31,27 @@ public struct TypoFix: Sendable, Hashable {
     }
 }
 
+/// Judged fixes for the current sentence fragment, separating judge-approved automatic fixes from suggestions.
+public struct TypoDecision: Sendable, Hashable {
+    public var fixes: [TypoFix]
+    public var automaticFixes: [TypoFix]
+
+    public init(fixes: [TypoFix], automaticFixes: [TypoFix]) {
+        self.fixes = fixes
+        self.automaticFixes = automaticFixes
+    }
+
+    /// Returns only judge-approved `.autoFix` entries when automatic fixing is active for the detected language.
+    /// Ambiguous `.offer` entries are never auto-applied, even at a sentence boundary. Earlier `.autoFix` words
+    /// are included so contextual corrections (such as short words disambiguated by following context) apply
+    /// as soon as confidence is sufficient instead of waiting for the sentence to end.
+    public func immediateAutomaticFixes(autoFixEnabled: Bool, languageSupported: Bool) -> [TypoFix] {
+        guard autoFixEnabled, languageSupported else { return [] }
+        let approved = Set(automaticFixes)
+        return fixes.filter { approved.contains($0) }
+    }
+}
+
 extension Misspelling {
     /// The text around the word for scoring: before it with `earlierFixes` applied, after it up to `next`.
     /// Other typos nearby make a model expect more typos.

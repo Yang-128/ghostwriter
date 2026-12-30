@@ -1478,20 +1478,22 @@ final class CompletionCoordinator {
             if fixes.isEmpty || !preferences.suppressOnTypo { requestCompletion(for: snapshot) }
             return
         }
-        // In automatic mode, apply the corrections already accepted by the judge rather than
-        // leaving them in the suggestion card. A completed sentence is also a safe point to
-        // apply earlier words, even when the final word itself was not misspelled.
-        if preferences.autoFixTypos, Self.autoFixLanguages.contains(language ?? "") {
-            if SpellCheck.endsSentence(snapshot.textBefore) {
-                autoFix(fixes, in: snapshot)
-                return
-            }
-            if let lastFix = fixes.last, lastFix.endsText(snapshot.textBefore) {
-                // Apply the current word immediately; leave earlier ambiguous offers alone.
-                let immediate = automaticFixes.filter { $0 != lastFix } + [lastFix]
-                autoFix(immediate, in: snapshot)
-                return
-            }
+        // Apply only judge-approved `.autoFix` entries immediately — including earlier words once
+        // following context pushes them over the confidence threshold — and never auto-apply `.offer`
+        // suggestions, even at a sentence boundary.
+        let decision = TypoDecision(fixes: fixes, automaticFixes: automaticFixes)
+        let toAutoFix = decision.immediateAutomaticFixes(
+            autoFixEnabled: preferences.autoFixTypos,
+            languageSupported: Self.autoFixLanguages.contains(language ?? "")
+        )
+        if !toAutoFix.isEmpty {
+            autoFix(toAutoFix, in: snapshot)
+            return
+        }
+        // Keep an active auto-fix undo window intact when remaining `.offer` entries are re-evaluated
+        // right after the automatic edit echoes back.
+        if let pendingUndo, pendingUndo.field == snapshot.id, case .typed = pendingUndo.revert {
+            return
         }
         let candidates = [fixes.map(\.correction).joined(separator: " ")]
         show(ActiveSuggestion(fieldID: snapshot.id, anchor: snapshot.textBefore, candidates: candidates, kind: .typos(fixes)), in: snapshot)
@@ -1586,7 +1588,7 @@ final class CompletionCoordinator {
         guard let edit = edit(applying: fixes, in: snapshot) else { return }
         fixes.forEach { preferences.recordAcceptedTypo($0.word, correction: $0.correction) }
         recordAcceptance(of: fixes.map(\.correction).joined(separator: " "), kind: .typo, bundleID: snapshot.app.bundleID)
-        armUndo(.typed(edit, ignoring: fixes.map(\.word)), in: snapshot)
+        armUndo(.typed(edit, fixes: fixes), in: snapshot)
         markChanged(TypoFix.correctedWords(fixes, in: snapshot.textBefore), filled: false, endingWith: edit.corrected, in: snapshot)
         continueAfter(edit, in: snapshot)
     }
@@ -1626,7 +1628,7 @@ final class CompletionCoordinator {
         guard !fixes.isEmpty, let edit = edit(applying: fixes, in: snapshot) else { return }
         fixes.forEach { preferences.recordAcceptedTypo($0.word, correction: $0.correction) }
         recordAcceptance(of: fixes.map(\.correction).joined(separator: " "), kind: .typo, bundleID: snapshot.app.bundleID)
-        armUndo(.typed(edit, ignoring: fixes.map(\.word)), in: snapshot)
+        armUndo(.typed(edit, fixes: fixes), in: snapshot)
         markChanged(TypoFix.correctedWords(fixes, in: snapshot.textBefore), filled: false, endingWith: edit.corrected, in: snapshot)
         continueAfter(edit, in: snapshot)
     }
@@ -1635,8 +1637,8 @@ final class CompletionCoordinator {
 
     private struct PendingUndo {
         enum Revert {
-            /// Typed over the text before the caret; undoing a fix the user did not choose ignores the word from then on.
-            case typed(Proofread, ignoring: [String])
+            /// Typed over the text before the caret; undoing a fix rejects the pair and ignores the word from then on.
+            case typed(Proofread, fixes: [TypoFix])
             case proofread(Correction)
         }
 
@@ -1701,7 +1703,7 @@ final class CompletionCoordinator {
         guard let undo = pendingUndo else { return }
         clearPendingUndo()
         switch undo.revert {
-        case .typed(let edit, let ignoring):
+        case .typed(let edit, let fixes):
             guard let snapshot = field, snapshot.id == undo.field,
                   edit.canRevert(textBefore: snapshot.textBefore + typedSinceRead, selectedText: snapshot.selectedText)
             else {
@@ -1714,13 +1716,10 @@ final class CompletionCoordinator {
             apply(edit.reverted, in: snapshot)
             // Not typing: the read of the restored words does not offer the same fixes again.
             lastTyping = nil
-            if ignoring.count == 1 {
-                let correctedWords = edit.corrected.split(whereSeparator: { !$0.isLetter && !$0.isNumber && $0 != "'" })
-                if correctedWords.count == 1 {
-                    preferences.recordRejectedTypo(ignoring[0], correction: String(correctedWords[0]))
-                }
+            for fix in fixes {
+                preferences.recordRejectedTypo(fix.word, correction: fix.correction)
+                preferences.ignoreTypo(fix.word)
             }
-            ignoring.forEach { preferences.ignoreTypo($0) }
         case .proofread(let correction):
             guard proofreading == nil else { return }
             proofreading = Task { [weak self, tracker] in

@@ -105,7 +105,7 @@ public struct TypoJudge: Sendable {
         } catch is CancellationError {
             return Judgment(verdict: .keep, margin: nil)
         } catch {
-            return Judgment(verdict: .offer(first), margin: nil)
+            return Judgment(verdict: misspelling.requiresContextualScore ? .keep : .offer(first), margin: nil)
         }
     }
 }
