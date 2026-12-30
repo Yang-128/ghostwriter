@@ -47,11 +47,78 @@ private struct URLSessionProofreadingTransport: ProofreadingHTTPTransport {
     }
 }
 
+/// Supported cloud proofreading providers.
+public enum CloudProofreadingProviderID: String, CaseIterable, Identifiable, Sendable {
+    case gemini
+
+    public var id: Self { self }
+
+    public var displayName: String {
+        switch self {
+        case .gemini: "Google Gemini"
+        }
+    }
+
+    public var defaultModel: String {
+        switch self {
+        case .gemini: "gemini-3.5-flash-lite"
+        }
+    }
+
+    public var keychainAccount: String {
+        switch self {
+        case .gemini: "gemini-api-key"
+        }
+    }
+
+    public func keychainServiceSuffix() -> String {
+        ".\(rawValue)-cloud-proofreading"
+    }
+
+    public func endpoint(forModel model: String) -> URL? {
+        guard let valid = CloudProofreadingConfiguration.validatedModel(model) else { return nil }
+        switch self {
+        case .gemini:
+            return URL(string: "https://generativelanguage.googleapis.com/v1beta/models/\(valid):generateContent")
+        }
+    }
+}
+
+/// Validated provider and model configuration for optional cloud proofreading.
+public struct CloudProofreadingConfiguration: Sendable, Hashable {
+    public static let maxModelLength = 128
+
+    public var provider: CloudProofreadingProviderID
+    public var model: String
+
+    public init(provider: CloudProofreadingProviderID = .gemini, model: String? = nil) {
+        self.provider = provider
+        self.model = model ?? provider.defaultModel
+    }
+
+    /// Trims surrounding whitespace and permits only URL-safe model identifiers (`A-Z`, `a-z`, `0-9`, `-`, `_`, `.`).
+    public static func validatedModel(_ raw: String) -> String? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed.count <= maxModelLength else { return nil }
+        guard trimmed.unicodeScalars.allSatisfy({ scalar in
+            (scalar.isASCII && (CharacterSet.alphanumerics.contains(scalar) || scalar == "-" || scalar == "_" || scalar == "."))
+        }) else {
+            return nil
+        }
+        guard !trimmed.contains("..") else { return nil }
+        return trimmed
+    }
+
+    public var validatedModel: String? { Self.validatedModel(model) }
+    public var endpoint: URL? { provider.endpoint(forModel: model) }
+    public var isValid: Bool { endpoint != nil }
+}
+
 /// Gemini generateContent adapter. The API key is supplied at request time and is never persisted or logged here.
 public struct GeminiProofreader: ProofreadingProvider, Sendable {
     public typealias Credential = @Sendable () throws -> String?
 
-    private let endpoint: URL
+    private let endpoint: URL?
     private let model: String
     private let credential: Credential
     private let transport: any ProofreadingHTTPTransport
@@ -60,14 +127,14 @@ public struct GeminiProofreader: ProofreadingProvider, Sendable {
 
     public init(
         endpoint: URL? = nil,
-        model: String = "gemini-3.5-flash-lite",
+        model: String = CloudProofreadingProviderID.gemini.defaultModel,
         credential: @escaping Credential,
         transport: (any ProofreadingHTTPTransport)? = nil,
         timeout: TimeInterval = 25,
         maximumInputCharacters: Int = 12_000
     ) {
-        self.model = model
-        self.endpoint = endpoint ?? URL(string: "https://generativelanguage.googleapis.com/v1beta/models/\(model):generateContent")!
+        self.model = model.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.endpoint = endpoint ?? CloudProofreadingProviderID.gemini.endpoint(forModel: model)
         self.credential = credential
         self.transport = transport ?? URLSessionProofreadingTransport(session: .shared)
         self.timeout = timeout
@@ -75,8 +142,10 @@ public struct GeminiProofreader: ProofreadingProvider, Sendable {
     }
 
     public func proofread(_ text: String, language: String? = nil) async throws -> String {
-        guard endpoint.scheme == "https", endpoint.host == "generativelanguage.googleapis.com",
-              endpoint.path.hasSuffix(":generateContent"), !model.isEmpty else {
+        guard CloudProofreadingConfiguration.validatedModel(model) != nil,
+              let endpoint,
+              endpoint.scheme == "https", endpoint.host == "generativelanguage.googleapis.com",
+              endpoint.path.hasSuffix(":generateContent") else {
             throw ProofreadingProviderError.invalidConfiguration
         }
         guard !text.isEmpty, text.count <= maximumInputCharacters else {
@@ -140,7 +209,7 @@ public struct GeminiProofreader: ProofreadingProvider, Sendable {
         }
         guard let data = responseData,
               let envelope = try? JSONDecoder().decode(GeminiResponse.self, from: data),
-              let content = envelope.candidates.first?.content.parts.compactMap(\.text).first,
+              let content = envelope.candidates.first?.content.parts.compactMap({ $0.thought == true ? nil : $0.text }).last,
               let contentData = content.data(using: .utf8),
               let payload = try? JSONDecoder().decode(CorrectionPayload.self, from: contentData) else {
             throw ProofreadingProviderError.invalidResponse
@@ -157,7 +226,10 @@ public struct GeminiProofreader: ProofreadingProvider, Sendable {
 private struct GeminiResponse: Decodable {
     struct Candidate: Decodable {
         struct Content: Decodable {
-            struct Part: Decodable { let text: String? }
+            struct Part: Decodable {
+                let text: String?
+                let thought: Bool?
+            }
             let parts: [Part]
         }
         let content: Content
@@ -178,7 +250,7 @@ public protocol ProofreadingCredentialStore: Sendable {
     var hasCredential: Bool { get }
 }
 
-/// Login-Keychain storage for the Google Gemini API credential used by cloud proofreading.
+/// Login-Keychain storage for cloud proofreading credentials, isolated per provider.
 public struct KeychainProofreadingCredentialStore: ProofreadingCredentialStore {
     private let service: String
     private let account: String
@@ -186,6 +258,11 @@ public struct KeychainProofreadingCredentialStore: ProofreadingCredentialStore {
     public init(service: String = Bundle.main.bundleIdentifier ?? "com.mshl.ghostwriter", account: String = "gemini-api-key") {
         self.service = service + ".gemini-cloud-proofreading"
         self.account = account
+    }
+
+    public init(provider: CloudProofreadingProviderID, service: String = Bundle.main.bundleIdentifier ?? "com.mshl.ghostwriter") {
+        self.service = service + provider.keychainServiceSuffix()
+        self.account = provider.keychainAccount
     }
 
     private var query: [CFString: Any] {

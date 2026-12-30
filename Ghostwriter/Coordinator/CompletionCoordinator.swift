@@ -2030,9 +2030,16 @@ final class CompletionCoordinator {
             if !byTap { NSSound.beep() }
             return
         }
-        if preferences.cloudProofreadingEnabled, !services.cloudCredentials.hasCredential {
-            showNotice(Badge("Cloud API key unavailable", icon: .alert), in: snapshot)
-            return
+        let cloudConfig = preferences.cloudProofreadingConfiguration
+        if preferences.cloudProofreadingEnabled {
+            guard cloudConfig.isValid else {
+                showNotice(Badge("Invalid cloud model", icon: .alert), in: snapshot)
+                return
+            }
+            guard services.cloudCredentials(for: cloudConfig.provider).hasCredential else {
+                showNotice(Badge("Cloud API key unavailable", icon: .alert), in: snapshot)
+                return
+            }
         }
         let language = LanguageDetector.language(ofTextBefore: scope.text)
         let score = await correctionScorer()
@@ -2045,9 +2052,9 @@ final class CompletionCoordinator {
         case .none: nil
         }
         // Cloud processing is explicitly opt-in. On provider failure, fall back to the local proposer when available.
-        let cloudProofreader = services.cloudProofreader
         let propose: Corrector.Propose?
         if preferences.cloudProofreadingEnabled {
+            let cloudProofreader = services.cloudProofreader(for: cloudConfig)
             propose = { text in
                 do {
                     return try await cloudProofreader.proofread(text, language: language)

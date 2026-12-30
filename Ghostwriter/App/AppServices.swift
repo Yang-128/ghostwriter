@@ -16,8 +16,8 @@ final class AppServices {
     let engine = CompletionEngine()
     let downloader: ModelDownloader
     let assistant = WritingAssistant()
-    let cloudCredentials: any ProofreadingCredentialStore
-    let cloudProofreader: any ProofreadingProvider
+    private let injectedCloudCredentials: (any ProofreadingCredentialStore)?
+    private let injectedCloudProofreader: (any ProofreadingProvider)?
     let models: ModelLibrary
     let appRules: AppRuleLibrary
     let snippets: SnippetLibrary
@@ -35,12 +35,8 @@ final class AppServices {
         let downloader = ModelDownloader()
         self.memory = memory
         self.downloader = downloader
-        let cloudCredentials = credentialStore ?? KeychainProofreadingCredentialStore()
-        self.cloudCredentials = cloudCredentials
-        cloudProofreader = proofreadingProvider ?? GeminiProofreader(
-            model: "gemini-3.5-flash-lite",
-            credential: { try cloudCredentials.key() }
-        )
+        injectedCloudCredentials = credentialStore
+        injectedCloudProofreader = proofreadingProvider
         models = ModelLibrary(preferences: preferences, appState: appState, downloader: downloader)
         appRules = AppRuleLibrary(store: memory, preferences: preferences)
         snippets = SnippetLibrary(store: memory)
@@ -56,6 +52,22 @@ final class AppServices {
             appState.foundationModelsUnavailableReason = "Apple Intelligence is off (debug launch argument)."
         }
         #endif
+    }
+
+    func cloudCredentials(for provider: CloudProofreadingProviderID) -> any ProofreadingCredentialStore {
+        injectedCloudCredentials ?? KeychainProofreadingCredentialStore(provider: provider)
+    }
+
+    func cloudProofreader(for configuration: CloudProofreadingConfiguration) -> any ProofreadingProvider {
+        if let injectedCloudProofreader { return injectedCloudProofreader }
+        let credentials = cloudCredentials(for: configuration.provider)
+        switch configuration.provider {
+        case .gemini:
+            return GeminiProofreader(
+                model: configuration.validatedModel ?? configuration.provider.defaultModel,
+                credential: { try credentials.key() }
+            )
+        }
     }
 
     func statisticsDidChange(in appState: AppState) {

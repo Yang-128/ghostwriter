@@ -4,6 +4,7 @@ import GWCore
 import Input
 import KeyboardShortcuts
 import Observation
+import Proofing
 import ServiceManagement
 import os
 
@@ -253,6 +254,20 @@ final class Preferences {
         set { setValue(newValue, \.cloudProofreadingEnabled) }
     }
 
+    var cloudProofreadingProvider: CloudProofreadingProviderID {
+        get { value(\.cloudProofreadingProvider, default: .gemini) }
+        set { setValue(newValue, \.cloudProofreadingProvider) }
+    }
+
+    var cloudProofreadingModel: String {
+        get { value(\.cloudProofreadingModel, default: cloudProofreadingProvider.defaultModel) }
+        set { setValue(newValue.trimmingCharacters(in: .whitespacesAndNewlines), \.cloudProofreadingModel) }
+    }
+
+    var cloudProofreadingConfiguration: CloudProofreadingConfiguration {
+        CloudProofreadingConfiguration(provider: cloudProofreadingProvider, model: cloudProofreadingModel)
+    }
+
     var proofreadsOnTap: Bool {
         get { value(\.proofreadsOnTap, default: false) }
         set { setValue(newValue, \.proofreadsOnTap) }
@@ -467,6 +482,7 @@ extension AppScope: PreferenceValue {}
 extension SettingsPane: PreferenceValue {}
 extension OnboardingStep: PreferenceValue {}
 extension TapKey: PreferenceValue {}
+extension CloudProofreadingProviderID: PreferenceValue {}
 
 extension Set: PreferenceValue where Element: RawRepresentable, Element.RawValue == String {
     init?(storedValue: Any) {

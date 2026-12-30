@@ -98,3 +98,15 @@ Use the Points of Interest instrument in Instruments to inspect these intervals 
 The typo report includes separate rows for each error operation for the spell-checker baseline and default judge. JSON reports also include `byOperation` tallies for every threshold configuration. Use these to compare insertion and omission errors separately rather than relying on aggregate recall. Clean rows are grouped under their kind when no operation is present.
 
 Run the existing `gw-eval --typos` benchmark with the same corpus and model before and after a change. Record offer precision, recall, false flags, automatic-fix precision and coverage, and cold/warm p50 and p95 latency. A synthetic corpus is preferable for sharing results; do not commit private writing or API credentials.
+
+## Synthetic cloud benchmark
+
+`eval/proofread-synthetic.jsonl` contains 29 deterministic synthetic rows across insertion, omission, substitution, transposition, context ambiguity, multi-typo, proper-noun, technical-term, grammar, punctuation, and clean classes.
+
+```sh
+# Offline validation (no API key or network)
+python3 eval/scripts/benchmark_cloud.py --dry-run
+
+# Live Gemini benchmark (aggregate metrics only; never logs prompts or keys)
+GEMINI_API_KEY=... python3 eval/scripts/benchmark_cloud.py --model gemini-3.5-flash-lite --json eval/data/cloud-bench.json
+```

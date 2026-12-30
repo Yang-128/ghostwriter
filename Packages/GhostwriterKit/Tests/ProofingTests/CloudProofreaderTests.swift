@@ -160,4 +160,87 @@ private struct BlockingProofreadingTransport: ProofreadingHTTPTransport {
             try await provider.proofread("A short sentence.", language: "en")
         }
     }
+
+    @Test func skipsThoughtPartsInGeminiResponse() async throws {
+        let payload = try JSONSerialization.data(withJSONObject: ["corrected_text": "I need to fix this sentence."])
+        let body = try JSONSerialization.data(withJSONObject: [
+            "candidates": [[
+                "content": ["parts": [
+                    ["thought": true, "text": "thinking notes not json"],
+                    ["text": String(data: payload, encoding: .utf8)!]
+                ]]
+            ]]
+        ])
+        let provider = GeminiProofreader(
+            credential: { "test-secret" },
+            transport: StubProofreadingTransport(body: body, status: 200)
+        )
+        #expect(try await provider.proofread("I need to fi this sentence.", language: "en") == "I need to fix this sentence.")
+    }
+
+    @Test func retriesHTTP429And503Once() async throws {
+        let retry429 = FlakyHTTPTransport(firstStatus: 429, body: try response("Fixed."))
+        let p429 = GeminiProofreader(credential: { "test-secret" }, transport: retry429)
+        #expect(try await p429.proofread("Fixd.", language: "en") == "Fixed.")
+        #expect(await retry429.attempts == 2)
+
+        let retry503 = FlakyHTTPTransport(firstStatus: 503, body: try response("Fixed."))
+        let p503 = GeminiProofreader(credential: { "test-secret" }, transport: retry503)
+        #expect(try await p503.proofread("Fixd.", language: "en") == "Fixed.")
+        #expect(await retry503.attempts == 2)
+    }
+
+    @Test func doesNotRetryHTTP400() async throws {
+        let transport = FlakyHTTPTransport(firstStatus: 400, body: Data())
+        let provider = GeminiProofreader(credential: { "test-secret" }, transport: transport)
+        await #expect(throws: ProofreadingProviderError.httpStatus(400)) {
+            try await provider.proofread("A sentence.", language: "en")
+        }
+        #expect(await transport.attempts == 1)
+    }
+
+    @Test func validatesCloudModelIdentifiers() async {
+        #expect(CloudProofreadingConfiguration(provider: .gemini, model: "gemini-3.5-flash-lite").isValid)
+        #expect(CloudProofreadingConfiguration(provider: .gemini, model: "  gemini-2.5-flash  ").validatedModel == "gemini-2.5-flash")
+        #expect(!CloudProofreadingConfiguration(provider: .gemini, model: "").isValid)
+        #expect(!CloudProofreadingConfiguration(provider: .gemini, model: "   ").isValid)
+        #expect(!CloudProofreadingConfiguration(provider: .gemini, model: "model/../../secret").isValid)
+        #expect(!CloudProofreadingConfiguration(provider: .gemini, model: "model?key=abc").isValid)
+        #expect(!CloudProofreadingConfiguration(provider: .gemini, model: String(repeating: "a", count: 129)).isValid)
+
+        let invalid = GeminiProofreader(
+            model: "bad/model", credential: { "test-secret" },
+            transport: StubProofreadingTransport(body: Data(), status: 200)
+        )
+        await #expect(throws: ProofreadingProviderError.invalidConfiguration) {
+            try await invalid.proofread("A sentence.", language: "en")
+        }
+    }
+
+    @Test func usesProviderScopedKeychainCredentials() throws {
+        let store = KeychainProofreadingCredentialStore(
+            provider: .gemini,
+            service: "com.mshl.ghostwriter.tests.\(UUID().uuidString)"
+        )
+        defer { try? store.delete() }
+        try store.save("provider-secret")
+        #expect(try store.key() == "provider-secret")
+    }
+}
+
+private actor FlakyHTTPTransport: ProofreadingHTTPTransport {
+    let firstStatus: Int
+    let body: Data
+    private(set) var attempts = 0
+
+    init(firstStatus: Int, body: Data) {
+        self.firstStatus = firstStatus
+        self.body = body
+    }
+
+    func data(for request: URLRequest) async throws -> (Data, Int) {
+        attempts += 1
+        if attempts == 1 { return (Data(), firstStatus) }
+        return (body, 200)
+    }
 }

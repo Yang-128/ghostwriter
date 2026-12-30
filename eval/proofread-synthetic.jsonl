@@ -1,0 +1,29 @@
+{"id":"ins-01","category":"insertion","lang":"en","input":"We will meet tommorrow morning.","expected":"We will meet tomorrow morning."}
+{"id":"ins-02","category":"insertion","lang":"en","input":"That was a very goodd idea.","expected":"That was a very good idea."}
+{"id":"ins-03","category":"insertion","lang":"en","input":"Please send the final reportt today.","expected":"Please send the final report today."}
+{"id":"omi-01","category":"omission","lang":"en","input":"See you tomorow afternoon.","expected":"See you tomorrow afternoon."}
+{"id":"omi-02","category":"omission","lang":"en","input":"I read the mesage on my phone.","expected":"I read the message on my phone."}
+{"id":"omi-03","category":"omission","lang":"en","input":"She wrote a very claer explanation.","expected":"She wrote a very clear explanation."}
+{"id":"sub-01","category":"substitution","lang":"en","input":"Please check fom errors before sending.","expected":"Please check for errors before sending."}
+{"id":"sub-02","category":"substitution","lang":"en","input":"I will come wiht you.","expected":"I will come with you."}
+{"id":"sub-03","category":"substitution","lang":"en","input":"The file is saved in teh folder.","expected":"The file is saved in the folder."}
+{"id":"trp-01","category":"transposition","lang":"en","input":"I will recieve the package soon.","expected":"I will receive the package soon."}
+{"id":"trp-02","category":"transposition","lang":"en","input":"Please seperate the two lists.","expected":"Please separate the two lists."}
+{"id":"trp-03","category":"transposition","lang":"en","input":"He typed hte command quickly.","expected":"He typed the command quickly."}
+{"id":"ctx-01","category":"context_ambiguity","lang":"en","input":"I need to fi this sentence.","expected":"I need to fix this sentence."}
+{"id":"ctx-02","category":"context_ambiguity","lang":"en","input":"The Ghostwriter still didn't fi this sentence.","expected":"The Ghostwriter still didn't fix this sentence."}
+{"id":"ctx-03","category":"context_ambiguity","lang":"en","input":"I need to by a new keyboard.","expected":"I need to buy a new keyboard."}
+{"id":"mul-01","category":"multi_typo","lang":"en","input":"I will recieve the mesage tomorow.","expected":"I will receive the message tomorrow."}
+{"id":"mul-02","category":"multi_typo","lang":"en","input":"Please updat teh documnt before Friday.","expected":"Please update the document before Friday."}
+{"id":"prop-01","category":"proper_noun","lang":"en","input":"Alice flew to Tokyo yesterday.","expected":"Alice flew to Tokyo yesterday."}
+{"id":"prop-02","category":"proper_noun","lang":"en","input":"Ask Henrik about the Reykjavik schedule.","expected":"Ask Henrik about the Reykjavik schedule."}
+{"id":"tech-01","category":"technical","lang":"en","input":"Configure URLSession and Keychain in SwiftUI.","expected":"Configure URLSession and Keychain in SwiftUI."}
+{"id":"tech-02","category":"technical","lang":"en","input":"Run xcodebuild after xcodegen generate.","expected":"Run xcodebuild after xcodegen generate."}
+{"id":"tech-03","category":"technical","lang":"en","input":"We migrated PostgreSQL queries to async/await.","expected":"We migrated PostgreSQL queries to async/await."}
+{"id":"gram-01","category":"grammar","lang":"en","input":"She don't like cold coffee.","expected":"She doesn't like cold coffee."}
+{"id":"gram-02","category":"grammar","lang":"en","input":"There are too much files in the directory.","expected":"There are too many files in the directory."}
+{"id":"punc-01","category":"punctuation","lang":"en","input":"Wait what are you doing","expected":"Wait, what are you doing?"}
+{"id":"punc-02","category":"punctuation","lang":"en","input":"It doesnt work on my laptop.","expected":"It doesn't work on my laptop."}
+{"id":"clean-01","category":"clean","lang":"en","input":"The local fallback stays enabled without an API key.","expected":"The local fallback stays enabled without an API key."}
+{"id":"clean-02","category":"clean","lang":"en","input":"Keep the changes small, readable, and easy to verify.","expected":"Keep the changes small, readable, and easy to verify."}
+{"id":"clean-03","category":"clean","lang":"en","input":"All tests pass before we tag a release.","expected":"All tests pass before we tag a release."}

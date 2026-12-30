@@ -7,8 +7,10 @@ struct TyposPane: View {
     @Environment(Preferences.self) private var preferences
     @Environment(AppServices.self) private var services
     @State private var apiKey = ""
+    @State private var modelInput = ""
     @State private var hasAPIKey = false
     @State private var credentialError: String?
+    @State private var modelError: String?
 
     var body: some View {
         @Bindable var preferences = preferences
@@ -53,9 +55,35 @@ struct TyposPane: View {
 
             Section {
                 SettingRow(TyposSetting.cloudProofread, isOn: $preferences.cloudProofreadingEnabled)
-                    .disabled(!hasAPIKey)
+                    .disabled(!hasAPIKey || !preferences.cloudProofreadingConfiguration.isValid)
+                SettingRow(TyposSetting.cloudProvider) {
+                    Picker("Provider", selection: $preferences.cloudProofreadingProvider) {
+                        ForEach(CloudProofreadingProviderID.allCases) { Text($0.displayName).tag($0) }
+                    }
+                    .pickerStyle(.menu)
+                    .fixedSize()
+                }
                 HStack {
-                    SecureField("Google Gemini API key", text: $apiKey)
+                    TextField("Model identifier", text: $modelInput)
+                        .textFieldStyle(.roundedBorder)
+                        .onSubmit(saveModel)
+                    Button("Save Model", action: saveModel)
+                        .disabled(modelInput.trimmingCharacters(in: .whitespacesAndNewlines) == preferences.cloudProofreadingModel)
+                    if preferences.cloudProofreadingModel != preferences.cloudProofreadingProvider.defaultModel {
+                        Button("Default") { resetModel() }
+                    }
+                }
+                if let modelError {
+                    Text(modelError)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                } else {
+                    Text("Active model: \(preferences.cloudProofreadingModel)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                HStack {
+                    SecureField("\(preferences.cloudProofreadingProvider.displayName) API key", text: $apiKey)
                         .textContentType(.password)
                         .textFieldStyle(.roundedBorder)
                     Button("Save") { saveAPIKey() }
@@ -69,26 +97,61 @@ struct TyposPane: View {
                         .font(.caption)
                         .foregroundStyle(.red)
                 } else {
-                    Text(hasAPIKey ? "An API key is stored in macOS Keychain." : "No API key is stored.")
+                    Text(hasAPIKey ? "An API key for \(preferences.cloudProofreadingProvider.displayName) is stored in macOS Keychain." : "No API key is stored for \(preferences.cloudProofreadingProvider.displayName).")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
             } header: {
                 Text("Cloud proofreading")
             } footer: {
-                Text("Optional. When enabled, the text being proofread is sent to Google Gemini using gemini-3.5-flash-lite. Create a Gemini API key in Google AI Studio. The key is stored in macOS Keychain. Inline typo detection and learning remain local.")
+                Text("Optional. When enabled, the text being proofread is sent to \(preferences.cloudProofreadingProvider.displayName) using \(preferences.cloudProofreadingModel). Create a Gemini API key in Google AI Studio. Keys are stored per provider in macOS Keychain. Inline typo detection and learning remain local.")
             }
         }
-        .onAppear(perform: refreshCredentialStatus)
+        .onAppear {
+            modelInput = preferences.cloudProofreadingModel
+            refreshCredentialStatus()
+        }
+        .onChange(of: preferences.cloudProofreadingProvider) { _, newProvider in
+            if CloudProofreadingConfiguration.validatedModel(preferences.cloudProofreadingModel) == nil {
+                preferences.cloudProofreadingModel = newProvider.defaultModel
+            }
+            modelInput = preferences.cloudProofreadingModel
+            modelError = nil
+            credentialError = nil
+            apiKey = ""
+            refreshCredentialStatus()
+            if !hasAPIKey { preferences.cloudProofreadingEnabled = false }
+        }
+    }
+
+    private var activeCredentials: any ProofreadingCredentialStore {
+        services.cloudCredentials(for: preferences.cloudProofreadingProvider)
     }
 
     private func refreshCredentialStatus() {
-        hasAPIKey = services.cloudCredentials.hasCredential
+        hasAPIKey = activeCredentials.hasCredential
+    }
+
+    private func saveModel() {
+        guard let validated = CloudProofreadingConfiguration.validatedModel(modelInput) else {
+            modelError = "Enter a valid model identifier using letters, numbers, hyphens, underscores, or single dots."
+            return
+        }
+        preferences.cloudProofreadingModel = validated
+        modelInput = validated
+        modelError = nil
+    }
+
+    private func resetModel() {
+        let fallback = preferences.cloudProofreadingProvider.defaultModel
+        preferences.cloudProofreadingModel = fallback
+        modelInput = fallback
+        modelError = nil
     }
 
     private func saveAPIKey() {
         do {
-            try services.cloudCredentials.save(apiKey)
+            try activeCredentials.save(apiKey)
             apiKey = ""
             credentialError = nil
             refreshCredentialStatus()
@@ -99,7 +162,7 @@ struct TyposPane: View {
 
     private func removeAPIKey() {
         do {
-            try services.cloudCredentials.delete()
+            try activeCredentials.delete()
             preferences.cloudProofreadingEnabled = false
             apiKey = ""
             credentialError = nil
@@ -141,7 +204,7 @@ private struct IgnoredWordsButton: View {
 
 enum TyposSetting: SettingKey {
     case typoFixes, autoFix, sentenceCheck, holdBack, ignoredWords
-    case proofread, proofreadOnTap, proofreadTapKey, proofreadShortcut, cloudProofread
+    case proofread, proofreadOnTap, proofreadTapKey, proofreadShortcut, cloudProofread, cloudProvider
 
     var text: SettingText {
         switch self {
@@ -154,7 +217,8 @@ enum TyposSetting: SettingKey {
         case .proofreadOnTap: SettingText("Proofread when you tap a key on its own", keywords: ["modifier", "command", "tap"])
         case .proofreadTapKey: SettingText("Key to tap", keywords: ["modifier", "command", "option", "fn"])
         case .proofreadShortcut: SettingText("Proofread shortcut", keywords: ["hotkey"])
-        case .cloudProofread: SettingText("Use cloud proofreading", subtitle: "Send the selected passage or text around the cursor to Google Gemini for conservative correction. Off by default.", keywords: ["api", "google", "gemini", "remote", "privacy"])
+        case .cloudProofread: SettingText("Use cloud proofreading", subtitle: "Send the selected passage or text around the cursor to the configured cloud provider for conservative correction. Off by default.", keywords: ["api", "google", "gemini", "remote", "privacy"])
+        case .cloudProvider: SettingText("Cloud provider", subtitle: "Credentials are stored separately per provider in macOS Keychain.", keywords: ["api", "google", "gemini", "provider", "model"])
         }
     }
 }
