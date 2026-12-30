@@ -12,6 +12,8 @@ struct TyposPane: View {
                 SettingRow(TyposSetting.typoFixes, isOn: $preferences.typoFixesEnabled)
                 SettingRow(TyposSetting.autoFix, isOn: $preferences.autoFixTypos)
                     .disabled(!preferences.typoFixesEnabled)
+                SettingRow(TyposSetting.conservativeAutoFix, isOn: $preferences.conservativeAutoFix)
+                    .disabled(!preferences.typoFixesEnabled || !preferences.autoFixTypos)
                 SettingRow(TyposSetting.sentenceCheck, isOn: $preferences.sentenceTypoCheck)
                     .disabled(!preferences.typoFixesEnabled)
                 SettingRow(TyposSetting.holdBack, isOn: $preferences.suppressOnTypo)
@@ -79,14 +81,15 @@ private struct IgnoredWordsButton: View {
 }
 
 enum TyposSetting: SettingKey {
-    case typoFixes, autoFix, sentenceCheck, holdBack, ignoredWords
+    case typoFixes, autoFix, conservativeAutoFix, sentenceCheck, holdBack, ignoredWords
     case proofread, proofreadOnTap, proofreadTapKey, proofreadShortcut
 
     var text: SettingText {
         switch self {
         case .typoFixes: SettingText("Suggest fixes for typos", subtitle: "Underlines a misspelled word and shows the fix below the line. Tab applies it; Esc stops flagging that word.", keywords: ["spelling", "correction", "autocorrect"])
-        case .autoFix: SettingText("Fix obvious typos as you type", subtitle: "Only when the dictionary and the model agree. Press Esc right after to undo and keep your word.", keywords: ["spelling", "autocorrect", "automatic"])
-        case .sentenceCheck: SettingText("Check each sentence when it ends", subtitle: "Offers fixes for typos you typed past.", keywords: ["spelling", "sentence", "period"])
+        case .autoFix: SettingText("Fix typos automatically as you type", subtitle: "Applies judged fixes at word boundaries and sentences. Press Esc right after to undo.", keywords: ["spelling", "autocorrect", "automatic"])
+        case .conservativeAutoFix: SettingText("Only auto-fix unambiguous typos", subtitle: "Keeps less-certain fixes in a suggestion card instead of applying them automatically.", keywords: ["spelling", "conservative", "strict"])
+        case .sentenceCheck: SettingText("Check each sentence when it ends", subtitle: "Runs a fast local pass on sentence endings and newlines. Press Esc right after to undo the batch without ignoring those words.", keywords: ["spelling", "sentence", "period", "newline"])
         case .holdBack: SettingText("Hold back suggestions after a likely typo", keywords: ["spelling"])
         case .ignoredWords: SettingText("Words not flagged", subtitle: "Words you kept with Esc or by undoing a fix.", keywords: ["ignore", "dictionary", "spelling", "learn"])
         case .proofread: SettingText("Proofread", subtitle: "Fixes spelling, grammar and punctuation in the text around the cursor, or in the selection. Only words with mistakes change. Do it again or press Esc right after to undo.", keywords: ["typo", "spelling", "grammar", "autocorrect", "correct"])

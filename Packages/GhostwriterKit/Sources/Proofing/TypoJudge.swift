@@ -31,13 +31,25 @@ public struct TypoJudge: Sendable {
     /// How far the best guess must lead the next one to fix automatically: a clearly wrong word with two
     /// plausible fixes (ths: the, this) is offered, not fixed.
     public var autoFixGap: Double
+    /// Log-probability gain required before changing a dictionary-valid contextual candidate (e.g. `fats` -> `fast`).
+    public var contextualMargin: Double
+    /// Lead over the next contextual candidate required before changing a dictionary-valid word.
+    public var contextualGap: Double
 
     /// Defaults from `gw-eval --typos`: offer 3 keeps false flags near zero at the same recall; auto-fix 8 with
     /// a gap of 5 is right 98.6 to 99.6% of the time in English, French, German and Spanish.
-    public init(offerMargin: Double = 3, autoFixMargin: Double = 8, autoFixGap: Double = 5) {
+    public init(
+        offerMargin: Double = 3,
+        autoFixMargin: Double = 8,
+        autoFixGap: Double = 5,
+        contextualMargin: Double = 6,
+        contextualGap: Double = 3
+    ) {
         self.offerMargin = offerMargin
         self.autoFixMargin = autoFixMargin
         self.autoFixGap = autoFixGap
+        self.contextualMargin = contextualMargin
+        self.contextualGap = contextualGap
     }
 
     /// - Parameter score: The log probability of the text, a candidate word followed by the same suffix for every
@@ -46,7 +58,9 @@ public struct TypoJudge: Sendable {
         _ misspelling: Misspelling, score: (@Sendable (String) async throws -> Double)?
     ) async -> Judgment {
         guard let first = misspelling.guesses.first else { return Judgment(verdict: .keep, margin: nil) }
-        guard let score else { return Judgment(verdict: .offer(first), margin: nil) }
+        guard let score else {
+            return Judgment(verdict: misspelling.requiresContextualScore ? .keep : .offer(first), margin: nil)
+        }
         do {
             let typed = try await score(misspelling.word)
             var scored: [(word: String, logprob: Double)] = []
@@ -57,18 +71,21 @@ public struct TypoJudge: Sendable {
             guard let best = scored.first else { return Judgment(verdict: .keep, margin: nil) }
             let margin = best.logprob - typed
             let lead = scored.count > 1 ? best.logprob - scored[1].logprob : .infinity
-            let verdict: Verdict = if margin >= autoFixMargin, lead >= autoFixGap {
-                .autoFix(best.word)
+            let verdict: Verdict
+            if misspelling.requiresContextualScore {
+                verdict = (margin >= contextualMargin && lead >= contextualGap) ? .autoFix(best.word) : .keep
+            } else if margin >= autoFixMargin, lead >= autoFixGap {
+                verdict = .autoFix(best.word)
             } else if margin >= offerMargin || (margin > 0 && best.word == misspelling.correction) {
-                .offer(best.word)
+                verdict = .offer(best.word)
             } else {
-                .keep
+                verdict = .keep
             }
             return Judgment(verdict: verdict, margin: margin)
         } catch is CancellationError {
             return Judgment(verdict: .keep, margin: nil)
         } catch {
-            return Judgment(verdict: .offer(first), margin: nil)
+            return Judgment(verdict: misspelling.requiresContextualScore ? .keep : .offer(first), margin: nil)
         }
     }
 }

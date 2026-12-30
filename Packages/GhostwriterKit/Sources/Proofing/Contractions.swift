@@ -56,6 +56,63 @@ public enum Contractions {
         return language == "en" || language.hasPrefix("en-") || language.hasPrefix("en_")
     }
 
+    /// Common English contractions where `;` (adjacent to `'` on US QWERTY) can slip in between letters.
+    private static let strayContractionKeys: Set<String> = [
+        "i;m", "i;ve", "i;ll", "i;d",
+        "you;re", "you;ve", "you;ll", "you;d",
+        "we;re", "we;ve", "we;ll", "we;d",
+        "they;re", "they;ve", "they;ll", "they;d",
+        "he;s", "he;ll", "he;d",
+        "she;s", "she;ll", "she;d",
+        "it;s", "it;ll", "it;d",
+        "that;s", "that;ll", "that;d",
+        "there;s", "there;ll", "there;d",
+        "here;s", "what;s", "what;re", "what;ll",
+        "where;s", "who;s", "who;re", "who;ll", "who;d",
+        "when;s", "why;s", "how;s", "let;s",
+        "don;t", "doesn;t", "didn;t",
+        "isn;t", "aren;t", "wasn;t", "weren;t",
+        "can;t", "couldn;t", "shouldn;t", "wouldn;t", "won;t",
+        "haven;t", "hasn;t", "hadn;t",
+        "mustn;t", "needn;t", "ain;t",
+    ]
+
+    /// Finds known English contractions typed with `;` between letters (e.g. `I;m`, `don;t`, `didn;t`).
+    /// Leaves normal clause semicolons (`done; next`), code tokens (`a;b`), all-caps, URLs, and attached tokens alone.
+    static func strayContractions(in characters: [Character], language: String?) -> [(range: Range<Int>, misspelling: Misspelling)] {
+        guard language == nil || isEnglish(language) else { return [] }
+        let curly = usesCurlyApostrophe(characters)
+        let apostrophe = curly ? "\u{2019}" : "'"
+        let tokens = SpellCheck.tokens(in: characters)
+        guard tokens.count >= 2 else { return [] }
+        var result: [(range: Range<Int>, misspelling: Misspelling)] = []
+        for index in 0..<(tokens.count - 1) {
+            let left = tokens[index]
+            let right = tokens[index + 1]
+            guard right.start == left.end + 1, characters[left.end] == ";",
+                  left.word.allSatisfy(\.isLetter), right.word.allSatisfy(\.isLetter),
+                  !SpellCheck.isAttached(start: left.start, end: right.end, in: characters)
+            else { continue }
+            // Skip all-caps sequences like DON;T and camelCase prefixes.
+            if left.word.allSatisfy(\.isUppercase) && right.word.allSatisfy(\.isUppercase) { continue }
+            if left.word.dropFirst().contains(where: \.isUppercase) { continue }
+            let leftLower = left.word.lowercased()
+            let rightLower = right.word.lowercased()
+            guard strayContractionKeys.contains(leftLower + ";" + rightLower) else { continue }
+            let raw = String(characters[left.start..<right.end])
+            let fixedLeft = leftLower == "i" ? "I" : left.word
+            let replacement = fixedLeft + apostrophe + rightLower
+            let misspelling = Misspelling(
+                word: raw,
+                distanceFromEnd: characters.count - right.end,
+                guesses: [replacement],
+                correction: replacement
+            )
+            result.append((range: left.start..<right.end, misspelling: misspelling))
+        }
+        return result
+    }
+
     private static func usesCurlyApostrophe(_ characters: [Character]) -> Bool {
         characters.indices.dropFirst().dropLast().contains {
             characters[$0] == "\u{2019}" && characters[$0 - 1].isLetter && characters[$0 + 1].isLetter

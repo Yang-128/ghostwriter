@@ -351,6 +351,7 @@ do {
         case .pause: try await simulatePause(options, set: set)
         case .score: try await score(options, set: set)
         case .typos: try await evaluateTypos(options, set: set)
+        case .fastTyping: try await evaluateFastTyping(options, set: set)
         case .proofread: try await evaluateProofread(options, set: set)
         case .typing:
             if let mode = options.engineMode {

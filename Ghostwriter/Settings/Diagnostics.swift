@@ -21,7 +21,7 @@ enum Diagnostics {
             Suggestions: \(onOff(preferences.completionsEnabled)) in \(preferences.appScope.title.lowercased()), \
             terminal agents \(onOff(preferences.terminalAgentPrompts)), private windows \(onOff(preferences.privateWindowSuggestions)), length \(preferences.completionLength.title), \
             inside text \(onOff(preferences.midLineEnabled)), drafts \(onOff(preferences.draftEnabled)), emoji \(onOff(preferences.emojiEnabled))
-            Typos: fixes \(onOff(preferences.typoFixesEnabled)), auto-fix \(onOff(preferences.autoFixTypos)), sentence check \(onOff(preferences.sentenceTypoCheck)), \
+            Typos: fixes \(onOff(preferences.typoFixesEnabled)), auto-fix \(onOff(preferences.autoFixTypos))\(preferences.conservativeAutoFix ? " (conservative)" : ""), sentence check \(onOff(preferences.sentenceTypoCheck)), \
             proofread \(onOff(preferences.proofreadEnabled)) (tap \(preferences.proofreadsOnTap ? preferences.proofreadTapKey.rawValue : "off"))
             Context: window text \(onOff(preferences.screenContextEnabled)), \
             recent window \(onOff(preferences.recentWindowEnabled)), screenshots \(onOff(preferences.ocrEnabled)), \

@@ -100,6 +100,11 @@ final class Preferences {
         set { setValue(newValue, \.autoFixTypos) }
     }
 
+    var conservativeAutoFix: Bool {
+        get { value(\.conservativeAutoFix, default: false) }
+        set { setValue(newValue, \.conservativeAutoFix) }
+    }
+
     var sentenceTypoCheck: Bool {
         get { value(\.sentenceTypoCheck, default: true) }
         set { setValue(newValue, \.sentenceTypoCheck) }

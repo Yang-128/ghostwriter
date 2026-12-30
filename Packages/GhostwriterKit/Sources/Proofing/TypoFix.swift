@@ -3,11 +3,14 @@ public struct TypoFix: Sendable, Hashable {
     public var correction: String
     /// Characters from the end of the word to the end of the text, counted in grapheme clusters.
     public var distanceFromEnd: Int
+    /// True when the fix came from a dictionary-valid contextual candidate rather than a misspelling.
+    public var isContextual: Bool
 
-    public init(word: String, correction: String, distanceFromEnd: Int) {
+    public init(word: String, correction: String, distanceFromEnd: Int, isContextual: Bool = false) {
         self.word = word
         self.correction = correction
         self.distanceFromEnd = distanceFromEnd
+        self.isContextual = isContextual
     }
 
     /// The end of `text` from the first fixed word on, before and after the fixes; nil if a word is no longer there.
@@ -28,6 +31,53 @@ public struct TypoFix: Sendable, Hashable {
     /// True when only spaces and punctuation follow the word.
     public func endsText(_ text: String) -> Bool {
         distanceFromEnd <= 3 && text.suffix(distanceFromEnd).allSatisfy { $0.isWhitespace || $0.isPunctuation }
+    }
+}
+
+/// Policy deciding whether judged typo fixes apply automatically or are shown for acceptance.
+public enum TypoDecision: Sendable, Equatable {
+    public enum Action: Sendable, Equatable {
+        case none
+        case offer([TypoFix])
+        case autoApplyWord(TypoFix)
+        case autoApplySentence([TypoFix])
+    }
+
+    /// Chooses how to handle judged `fixes` for `textBefore`.
+    ///
+    /// - Parameters:
+    ///   - fixes: Non-empty list of fixes that cleared `TypoJudge` (contextual candidates only enter when backed by a local model).
+    ///   - allConfident: True when every fix returned `.autoFix` rather than `.offer`.
+    ///   - textBefore: The field text ending at the caret.
+    ///   - autoFixEnabled: Whether automatic fixing is turned on.
+    ///   - conservativeAutoFix: When `true`, only confident single-word fixes at the caret apply automatically.
+    ///     When `false`, every judged fix for an actually misspelled word (and any model-backed contextual fix) applies automatically.
+    ///   - isSentenceEnd: Whether this check was triggered by a sentence-ending pass.
+    ///   - languageSupported: Whether automatic fixing is enabled for the detected language.
+    public static func decide(
+        fixes: [TypoFix],
+        allConfident: Bool,
+        textBefore: String,
+        autoFixEnabled: Bool,
+        conservativeAutoFix: Bool = false,
+        isSentenceEnd: Bool,
+        languageSupported: Bool
+    ) -> Action {
+        guard !fixes.isEmpty else { return .none }
+        guard autoFixEnabled, languageSupported else { return .offer(fixes) }
+        if isSentenceEnd {
+            if conservativeAutoFix && !allConfident { return .offer(fixes) }
+            return .autoApplySentence(fixes)
+        }
+        if fixes.count == 1, let fix = fixes.first, fix.endsText(textBefore) {
+            if !conservativeAutoFix || allConfident {
+                return .autoApplyWord(fix)
+            }
+        }
+        if !conservativeAutoFix {
+            return .autoApplySentence(fixes)
+        }
+        return .offer(fixes)
     }
 }
 
