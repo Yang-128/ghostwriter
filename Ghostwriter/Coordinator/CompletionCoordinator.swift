@@ -33,7 +33,7 @@ final class CompletionCoordinator {
     private static let noticeDuration: Duration = .seconds(4)
     private static let undoWindow: Duration = .seconds(6)
     private static let knownWordSessions = 3
-    private static let maxSentenceTypos = 6
+    private static let maxSentenceTypos = 12
     /// Languages where `gw-eval --typos` measured automatic fixes as right about 98% of the time.
     private static let autoFixLanguages: Set<String> = ["en", "fr", "de", "es"]
     private static let proofreadPrewarmInterval: Duration = .seconds(300)
@@ -90,6 +90,7 @@ final class CompletionCoordinator {
     private var notice: Task<Void, Never>?
     private let typoJudge = TypoJudge()
     private var typoCheck: Task<Void, Never>?
+    private var missedTypoCheck: FieldID?
     private var pendingUndo: PendingUndo?
     private var undoCount = 0
     /// The keys bound for what is on screen, before the undo key is added to them.
@@ -344,6 +345,7 @@ final class CompletionCoordinator {
         typedSinceRead = ""
         editedSinceRead = false
         terminalSpaces = nil
+        missedTypoCheck = nil
     }
 
     private func textChanged(_ read: FieldSnapshot) {
@@ -418,6 +420,9 @@ final class CompletionCoordinator {
             hideSuggestion()
         }
         guard !lagging else {
+            if SpellCheck.finishesWord(snapshot.textBefore) || SpellCheck.endsNewSentence(snapshot.textBefore) {
+                missedTypoCheck = snapshot.id
+            }
             rereadLaggingTerminal(snapshot)
             return
         }
@@ -550,6 +555,7 @@ final class CompletionCoordinator {
             lastTyping = .now
             editedSinceRead = true
             terminalSpaces = nil
+            missedTypoCheck = nil
             typedTail = String(typedTail.dropLast())
             hideSuggestion()
             if let current = emoji, !current.query.isEmpty {
@@ -642,6 +648,7 @@ final class CompletionCoordinator {
         guard field != nil else { return }
         typedTail = ""
         lastTyping = nil
+        missedTypoCheck = nil
         hideAll()
         cancelGeneration()
         scheduleRefresh(after: .milliseconds(80))
@@ -1326,29 +1333,42 @@ final class CompletionCoordinator {
     }
 
     private func checkTyposIfNeeded(for snapshot: FieldSnapshot) -> Bool {
-        guard let (candidates, language) = typoCandidates(in: snapshot) else { return false }
+        guard let check = typoCandidates(in: snapshot) else { return false }
+        missedTypoCheck = nil
         typoCheck?.cancel()
-        typoCheck = Task { [weak self] in await self?.judge(candidates, in: snapshot, language: language) }
+        typoCheck = Task { [weak self] in
+            await self?.judge(check.misspellings, in: snapshot, language: check.language, isSentenceEnd: check.isSentenceEnd)
+        }
         return true
     }
 
-    private func typoCandidates(in snapshot: FieldSnapshot) -> (misspellings: [Misspelling], language: String?)? {
+    private func typoCandidates(
+        in snapshot: FieldSnapshot
+    ) -> (misspellings: [Misspelling], language: String?, isSentenceEnd: Bool)? {
         let rule = rule(for: snapshot)
         guard rule.typoFixesEnabled != false, (rule.typoFixesEnabled ?? preferences.typoFixesEnabled) || preferences.suppressOnTypo,
               snapshot.selectedText.isEmpty, snapshot.kind != .code, snapshot.kind != .terminal,
-              SpellCheck.finishesWord(snapshot.textBefore), !InputSource.isInputMethodActive else { return nil }
+              !InputSource.isInputMethodActive else { return nil }
+        let catchingUp = missedTypoCheck == snapshot.id
+        guard SpellCheck.finishesWord(snapshot.textBefore) || catchingUp else { return nil }
         let language = LanguageDetector.language(ofTextBefore: snapshot.textBefore)
-        let found = preferences.sentenceTypoCheck && SpellCheck.endsSentence(snapshot.textBefore)
-            ? SpellCheck.sentence(endingAt: snapshot.textBefore, language: language)
-            : SpellCheck.lastWord(in: snapshot.textBefore, language: language).map { [$0] } ?? []
+        let isSentenceEnd = preferences.sentenceTypoCheck && SpellCheck.endsNewSentence(snapshot.textBefore)
+        let found: [Misspelling]
+        if isSentenceEnd {
+            found = SpellCheck.sentence(endingAt: snapshot.textBefore, language: language, includeContextual: true)
+        } else if catchingUp {
+            found = SpellCheck.completedSentence(in: snapshot.textBefore, language: language, includeContextual: false)
+        } else {
+            found = SpellCheck.lastWord(in: snapshot.textBefore, language: language).map { [$0] } ?? []
+        }
         let ignored = Set(preferences.ignoredTypoWords)
         let candidates = found.filter { !ignored.contains($0.word.lowercased()) }.suffix(Self.maxSentenceTypos)
-        return candidates.isEmpty ? nil : (Array(candidates), language)
+        return candidates.isEmpty ? nil : (Array(candidates), language, isSentenceEnd)
     }
 
-    private func judge(_ found: [Misspelling], in snapshot: FieldSnapshot, language: String?) async {
+    private func judge(_ found: [Misspelling], in snapshot: FieldSnapshot, language: String?, isSentenceEnd: Bool) async {
         var fixes: [TypoFix] = []
-        var automatic = true
+        var allConfident = true
         for (index, misspelling) in found.enumerated() {
             guard !Task.isCancelled else { return }
             if await isKnownWord(misspelling.word) { continue }
@@ -1359,23 +1379,50 @@ final class CompletionCoordinator {
                 misspelling, score: await typoScorer(for: snapshot, before: context.before, after: context.after)
             )
             guard let correction = judgment.verdict.correction else { continue }
-            if case .offer = judgment.verdict { automatic = false }
-            fixes.append(TypoFix(word: misspelling.word, correction: correction, distanceFromEnd: misspelling.distanceFromEnd))
+            if case .offer = judgment.verdict { allConfident = false }
+            fixes.append(TypoFix(
+                word: misspelling.word,
+                correction: correction,
+                distanceFromEnd: misspelling.distanceFromEnd,
+                isContextual: misspelling.requiresContextualScore
+            ))
         }
-        guard !Task.isCancelled, let current = field, current.id == snapshot.id, current.textBefore == snapshot.textBefore,
-              typedSinceRead.isEmpty, suggestion == nil else { return }
+        guard !Task.isCancelled, let current = field, current.id == snapshot.id,
+              current.textBefore == snapshot.textBefore, current.textAfter == snapshot.textAfter,
+              current.selectedText.isEmpty else { return }
+        if !typedSinceRead.isEmpty {
+            if !fixes.isEmpty {
+                missedTypoCheck = snapshot.id
+                scheduleRefresh(after: .milliseconds(40))
+            }
+            return
+        }
+        guard suggestion == nil else { return }
         let offers = rule(for: snapshot).typoFixesEnabled ?? preferences.typoFixesEnabled
         guard offers, !fixes.isEmpty else {
             if fixes.isEmpty || !preferences.suppressOnTypo { requestCompletion(for: snapshot) }
             return
         }
-        if preferences.autoFixTypos, automatic, fixes.count == 1, let fix = fixes.first, fix.endsText(snapshot.textBefore),
-           Self.autoFixLanguages.contains(language ?? "") {
+        let decision = TypoDecision.decide(
+            fixes: fixes,
+            allConfident: allConfident,
+            textBefore: snapshot.textBefore,
+            autoFixEnabled: preferences.autoFixTypos,
+            conservativeAutoFix: preferences.conservativeAutoFix,
+            isSentenceEnd: isSentenceEnd,
+            languageSupported: Self.autoFixLanguages.contains(language ?? "")
+        )
+        switch decision {
+        case .none:
+            requestCompletion(for: snapshot)
+        case .autoApplyWord(let fix):
             autoFix(fix, in: snapshot)
-            return
+        case .autoApplySentence(let batch):
+            autoFixBatch(batch, in: snapshot)
+        case .offer(let offered):
+            let candidates = [offered.map(\.correction).joined(separator: " ")]
+            show(ActiveSuggestion(fieldID: snapshot.id, anchor: snapshot.textBefore, candidates: candidates, kind: .typos(offered)), in: snapshot)
         }
-        let candidates = [fixes.map(\.correction).joined(separator: " ")]
-        show(ActiveSuggestion(fieldID: snapshot.id, anchor: snapshot.textBefore, candidates: candidates, kind: .typos(fixes)), in: snapshot)
     }
 
     private func isKnownWord(_ word: String) async -> Bool {
@@ -1481,8 +1528,19 @@ final class CompletionCoordinator {
     private func autoFix(_ fix: TypoFix, in snapshot: FieldSnapshot) {
         guard let edit = edit(applying: [fix], in: snapshot) else { return }
         recordAcceptance(of: fix.correction, kind: .typo, bundleID: snapshot.app.bundleID)
-        armUndo(.typed(edit, ignoring: [fix.word]), in: snapshot)
+        armUndo(.typed(edit, ignoring: fix.isContextual ? [] : [fix.word]), in: snapshot)
         markChanged(TypoFix.correctedWords([fix], in: snapshot.textBefore), filled: false, endingWith: edit.corrected, in: snapshot)
+        continueAfter(edit, in: snapshot)
+    }
+
+    /// Applies a local sentence-end or rapid-typing catch-up batch as one undoable edit.
+    /// Pressing Esc reverts the entire batch without permanently adding words to "Words not flagged".
+    private func autoFixBatch(_ fixes: [TypoFix], in snapshot: FieldSnapshot) {
+        guard let edit = edit(applying: fixes, in: snapshot) else { return }
+        recordAcceptance(of: fixes.map(\.correction).joined(separator: " "), kind: .typo, bundleID: snapshot.app.bundleID)
+        let badge = Badge(fixes.count == 1 ? "1 fixed" : "\(fixes.count) fixed", icon: .check)
+        armUndo(.typed(edit, ignoring: []), in: snapshot, badge: badge)
+        markChanged(TypoFix.correctedWords(fixes, in: snapshot.textBefore), filled: true, endingWith: edit.corrected, in: snapshot)
         continueAfter(edit, in: snapshot)
     }
 

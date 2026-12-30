@@ -6,7 +6,7 @@ import Memory
 import Prompting
 
 struct Options {
-    enum Task { case evaluate, bench, score, typing, swap, pause, typos, proofread, decodeCurve, firstRequest }
+    enum Task { case evaluate, bench, score, typing, swap, pause, typos, fastTyping, proofread, decodeCurve, firstRequest }
     enum Backend { case llama, foundation }
 
     var backend = Backend.llama
@@ -57,6 +57,7 @@ struct Options {
     var curveRepeats = 9
     var warmUp = false
     var staged = false
+    var noModel = false
 
     /// The app's word cap for drafts; the default for `--mode draft`.
     static let draftWords = 80
@@ -84,6 +85,8 @@ struct Options {
                        (real-time typing while the screen text lands: how long keystrokes wait for a matching suggestion)
                gw-eval --typos <jsonl> [--model <gguf>] [--limit N] [--verbose] [--json out.json]
                        (spell checker and model judge on word rows of eval/data/typos.jsonl: offers, auto-fixes, false flags)
+               gw-eval --fast-typing <jsonl> [--model <gguf> | --no-model] [--limit N] [--verbose] [--json out.json]
+                       (local word-boundary and sentence-end autocorrect benchmark on eval/fast-typing.jsonl: fix rate, false positives, p50/p95 latency)
                gw-eval --proofread <jsonl> [--model <gguf>] [--limit N] [--verbose] [--json out.json] [--proposer-cache cache.json] [--verify-context none|<margin> (0)] [--latency-only] [--text-after N (120)]
                        [--base quick|full] [--base-cache cache.json] [--lookahead N (32)]
                        (proofread eval/data/proofread.jsonl: Apple's on-device model, spell checker guesses, each checked edit by edit with the model)
@@ -167,6 +170,11 @@ struct Options {
             case "--typos":
                 options.task = .typos
                 options.set = URL(filePath: try value(flag))
+            case "--fast-typing":
+                options.task = .fastTyping
+                options.set = URL(filePath: try value(flag))
+            case "--no-model":
+                options.noModel = true
             case "--proofread":
                 options.task = .proofread
                 options.set = URL(filePath: try value(flag))

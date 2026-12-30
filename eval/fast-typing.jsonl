@@ -1,0 +1,34 @@
+{"id": "ft001", "lang": "en", "category": "mixed", "text": "Interstingly I;m just going to se iso I am going to ypre very fats and there would, be al ot of mistakes.", "expected": [{"word": "Interstingly", "correction": "Interestingly"}, {"word": "I;m", "correction": "I'm"}, {"word": "se", "correction": "see"}, {"word": "iso", "correction": "so"}, {"word": "ypre", "correction": "type"}, {"word": "fats", "correction": "fast"}, {"word": "al ot", "correction": "a lot"}]}
+{"id": "ft002", "lang": "en", "category": "omission", "text": "I will send the mesage tomorow morning.", "expected": [{"word": "mesage", "correction": "message"}, {"word": "tomorow", "correction": "tomorrow"}]}
+{"id": "ft003", "lang": "en", "category": "omission", "text": "We defnitely need to update the docment.", "expected": [{"word": "defnitely", "correction": "definitely"}, {"word": "docment", "correction": "document"}]}
+{"id": "ft004", "lang": "en", "category": "omission", "text": "That is probaly the best aproach here.", "expected": [{"word": "probaly", "correction": "probably"}, {"word": "aproach", "correction": "approach"}]}
+{"id": "ft005", "lang": "en", "category": "insertion", "text": "Let us meet tommorrow untill noon.", "expected": [{"word": "tommorrow", "correction": "tomorrow"}, {"word": "untill", "correction": "until"}]}
+{"id": "ft006", "lang": "en", "category": "insertion", "text": "It is realy importtant to test carefully.", "expected": [{"word": "realy", "correction": "really"}, {"word": "importtant", "correction": "important"}]}
+{"id": "ft007", "lang": "en", "category": "insertion", "text": "Please check the addresss before sending.", "expected": [{"word": "addresss", "correction": "address"}]}
+{"id": "ft008", "lang": "en", "category": "transposition", "text": "Did you recieve teh package already?", "expected": [{"word": "recieve", "correction": "receive"}, {"word": "teh", "correction": "the"}]}
+{"id": "ft009", "lang": "en", "category": "transposition", "text": "I want to ypre faster without wierd bugs.", "expected": [{"word": "ypre", "correction": "type"}, {"word": "wierd", "correction": "weird"}]}
+{"id": "ft010", "lang": "en", "category": "transposition", "text": "Please keep those two files seperate.", "expected": [{"word": "seperate", "correction": "separate"}]}
+{"id": "ft011", "lang": "en", "category": "substitution", "text": "We ran a quick speling check on the draft.", "expected": [{"word": "speling", "correction": "spelling"}]}
+{"id": "ft012", "lang": "en", "category": "substitution", "text": "Please take a look at the new tset suite.", "expected": [{"word": "tset", "correction": "test"}]}
+{"id": "ft013", "lang": "en", "category": "substitution", "text": "That seems like a goid starting point.", "expected": [{"word": "goid", "correction": "good"}]}
+{"id": "ft014", "lang": "en", "category": "double-cap", "text": "SOunds like a solid plan for Monday.", "expected": [{"word": "SOunds", "correction": "Sounds"}]}
+{"id": "ft015", "lang": "en", "category": "double-cap", "text": "THis needs another quick review.", "expected": [{"word": "THis", "correction": "This"}]}
+{"id": "ft016", "lang": "en", "category": "double-cap", "text": "THere are two items left on the list.", "expected": [{"word": "THere", "correction": "There"}]}
+{"id": "ft017", "lang": "en", "category": "stray-contraction", "text": "I;m heading out in five minutes.", "expected": [{"word": "I;m", "correction": "I'm"}]}
+{"id": "ft018", "lang": "en", "category": "stray-contraction", "text": "I don;t think we didn;t catch it.", "expected": [{"word": "don;t", "correction": "don't"}, {"word": "didn;t", "correction": "didn't"}]}
+{"id": "ft019", "lang": "en", "category": "stray-contraction", "text": "It isn;t ready and I can;t ship it yet.", "expected": [{"word": "isn;t", "correction": "isn't"}, {"word": "can;t", "correction": "can't"}]}
+{"id": "ft020", "lang": "en", "category": "split-word", "text": "There are al ot of small details to check.", "expected": [{"word": "al ot", "correction": "a lot"}]}
+{"id": "ft021", "lang": "en", "category": "split-word", "text": "We waited be cause the train was late.", "expected": [{"word": "be cause", "correction": "because"}]}
+{"id": "ft022", "lang": "en", "category": "split-word", "text": "Let us finish that to day with out rushing.", "expected": [{"word": "to day", "correction": "today"}, {"word": "with out", "correction": "without"}]}
+{"id": "ft023", "lang": "en", "category": "contextual", "text": "I am going to type very fats right now.", "expected": [{"word": "fats", "correction": "fast"}]}
+{"id": "ft024", "lang": "en", "category": "contextual", "text": "We need to fi the broken layout before launch.", "expected": [{"word": "fi", "correction": "fix"}]}
+{"id": "ft025", "lang": "en", "category": "contextual", "text": "Please ask form the team if anything is unclear.", "expected": [{"word": "form", "correction": "from"}]}
+{"id": "ft026", "lang": "en", "category": "newline-end", "text": "I recieve teh notes\n", "expected": [{"word": "recieve", "correction": "receive"}, {"word": "teh", "correction": "the"}]}
+{"id": "ft027", "lang": "en", "category": "clean", "text": "This afternoon I finished reviewing the design notes and shared my feedback.", "expected": []}
+{"id": "ft028", "lang": "en", "category": "clean", "text": "Healthy fats like olive oil and avocado are part of a balanced meal.", "expected": []}
+{"id": "ft029", "lang": "en", "category": "clean", "text": "We updated the SwiftUI view and URLSession client for macOS.", "expected": []}
+{"id": "ft030", "lang": "en", "category": "clean", "text": "Check the GPU memory budget and HTTP response headers from PostgreSQL.", "expected": []}
+{"id": "ft031", "lang": "en", "category": "clean", "text": "Both GitHub and iPhone builds passed at over 200 MBps on wi-fi.", "expected": []}
+{"id": "ft032", "lang": "en", "category": "clean", "text": "That step is done; next we should verify @tomorow in src/tomorow and foo.com.", "expected": []}
+{"id": "ft033", "lang": "en", "category": "clean", "text": "Please fill out the short form before Friday morning.", "expected": []}
+{"id": "ft034", "lang": "en", "category": "clean", "text": "Elena and Marcus met in Vancouver on Tuesday to plan the release.", "expected": []}
